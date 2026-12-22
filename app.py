@@ -1365,6 +1365,7 @@ def health():
         "uptime_s": int(time.time() - DEMARRE_A),
         "uptime_h": round((time.time() - DEMARRE_A) / 3600.0, 2),
         "keepalive": etat_veille(),
+        "sauvegarde": _SAUVEGARDE.etat() if "_SAUVEGARDE" in globals() else None,
     })
 
 
@@ -3139,6 +3140,44 @@ if KEEPALIVE_ACTIF:
 
 # Initialiser la base de données au démarrage (fonctionne avec Gunicorn et Flask dev)
 init_db()
+
+
+# ─── Sauvegarde automatique des inscriptions (le disque Render est éphémère) ───
+import sauvegarde as _sauv
+
+GITHUB_REPO_SAUV = os.environ.get("GITHUB_REPO_SAUV", "sycheikhcorp-source/ecolemax-deploy")
+_SAUVEGARDE = _sauv.Sauvegarde(DB_PATH, GITHUB_REPO_SAUV,
+                               lambda: cle_api("GITHUB_TOKEN") or _sauv.jeton_fichier())
+
+
+def _sauvegarde_boot():
+    """Au démarrage : réinjecte les élèves inscrits depuis la dernière sauvegarde."""
+    try:
+        r = _sauv.restaurer(DB_PATH, GITHUB_REPO_SAUV, cle_api("GITHUB_TOKEN") or _sauv.jeton_fichier())
+        print("[sauvegarde] restauration -> " + json.dumps(r, ensure_ascii=False), flush=True)
+    except Exception as e:
+        print("[sauvegarde] restauration échouée: %s" % e, flush=True)
+    try:
+        _SAUVEGARDE.demarrer()
+    except Exception as e:
+        print("[sauvegarde] boucle non démarrée: %s" % e, flush=True)
+
+
+if os.environ.get("SAUVEGARDE_ACTIVE", "1") != "0" and not os.environ.get("WERKZEUG_RUN_MAIN"):
+    threading.Thread(target=_sauvegarde_boot, daemon=True, name="sauvegarde-boot").start()
+
+
+@app.route("/api/admin/sauvegarde", methods=["GET", "POST"])
+def api_admin_sauvegarde():
+    """État de la sauvegarde auto ; POST = forcer une sauvegarde immédiate."""
+    if not _admin_ok():
+        return jsonify({"erreur": "Non autorisé"}), 403
+    if request.method == "POST":
+        ok, info = _sauv.pousser(DB_PATH, GITHUB_REPO_SAUV,
+                                 cle_api("GITHUB_TOKEN") or _sauv.jeton_fichier(),
+                                 "sauvegarde manuelle (admin)")
+        return jsonify({"ok": ok, "info": info, "etat": _SAUVEGARDE.etat()})
+    return jsonify(_SAUVEGARDE.etat())
 
 
 
