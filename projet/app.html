@@ -8,15 +8,15 @@
 <title>ÉcoleMax — Espace Élève</title>
 <style>
 :root{
-  --bleu:#1565d8;--bleu-dark:#0d47a1;--bleu-light:#e8f1ff;
-  --violet:#7c3aed;--violet-light:#ede9fe;
-  --bg:#f8fafc;--card:#fff;--ink:#0f172a;--ink-soft:#475569;--line:#e2e8f0;
+  --bleu:#15a05a;--bleu-dark:#0f7a44;--bleu-light:#e8f7ee;
+  --violet:#12854a;--violet-light:#eaf7ef;
+  --bg:#f8f9fc;--card:#fff;--ink:#1a1a2e;--ink-soft:#5b6478;--line:#e5e7eb;
   --ok:#16a34a;--warn:#f59e0b;--err:#dc2626;--radius:16px;
   --shadow:0 4px 20px rgba(15,23,42,.08);--shadow-lg:0 12px 40px rgba(15,23,42,.12);
-  --grad:linear-gradient(135deg,#1565d8 0%,#7c3aed 100%);
+  --grad:linear-gradient(135deg,#15a05a 0%,#12854a 100%);
 }
 [data-theme="sombre"]{
-  --bg:#0f172a;--card:#1e293b;--ink:#f1f5f9;--ink-soft:#94a3b8;--line:#334155;
+  --bg:#1a1a2e;--card:#1e293b;--ink:#f1f5f9;--ink-soft:#94a3b8;--line:#334155;
   --bleu-light:#1e3a5f;--violet-light:#2d1b4e;--shadow:0 4px 20px rgba(0,0,0,.3);
 }
 *{margin:0;padding:0;box-sizing:border-box}
@@ -209,18 +209,66 @@ input,textarea,select{font-family:inherit}
   .lang-item:hover{background:var(--violet-light)}
   .lang-item span{font-size:20px}
 </style>
+
+<style id="plan-ui">
+/* ======== Interface différenciée par plan d'abonnement ======== */
+body{--plan:#15a05a;--plan2:#12854a;--plansoft:#e8f7ee}
+body[data-plan="gratuit"]    {--plan:#f59e0b;--plan2:#d97706;--plansoft:#fff8e6}
+body[data-plan="3jours"]     {--plan:#15a05a;--plan2:#0f7a44;--plansoft:#e8f7ee}
+body[data-plan="test_10j"]   {--plan:#0ea5e9;--plan2:#0284c7;--plansoft:#e6f6fd}
+body[data-plan="1semaine"]   {--plan:#15a05a;--plan2:#0f7a44;--plansoft:#e8f7ee}
+body[data-plan="2semaines"]  {--plan:#0d9488;--plan2:#0f766e;--plansoft:#e6f7f5}
+body[data-plan="mensuel"]    {--plan:#12854a;--plan2:#0b5f34;--plansoft:#e3f6ec}
+body[data-plan="1mois"]      {--plan:#12854a;--plan2:#0b5f34;--plansoft:#e3f6ec}
+body[data-plan="trimestriel"]{--plan:#7c3aed;--plan2:#5b21b6;--plansoft:#f1eafe}
+body[data-plan="bac"]        {--plan:#7c3aed;--plan2:#5b21b6;--plansoft:#f1eafe}
+body[data-plan="annuel"]     {--plan:#b45309;--plan2:#92400e;--plansoft:#fff4e0}
+
+/* le bandeau, l'en-tête, l'onglet actif et le hero suivent la couleur du plan */
+.app-header{border-top:3px solid var(--plan)}
+.tabbar button.active{color:var(--plan)}
+.tabbar button.active .ic{color:var(--plan)}
+.dash-hero{background:linear-gradient(135deg,var(--plan) 0%,var(--plan2) 100%)!important;color:#fff!important}
+.dash-hero h2,.dash-hero p{color:#fff!important}
+
+.plan-banner{display:flex;gap:12px;align-items:flex-start;border-radius:16px;padding:14px 16px;margin-bottom:14px;
+  background:linear-gradient(135deg,var(--plan) 0%,var(--plan2) 100%);color:#fff;
+  box-shadow:0 10px 26px rgba(15,23,42,.14)}
+.plan-banner .pb-ic{font-size:24px;line-height:1}
+.plan-banner .pb-nm{font-size:15px;font-weight:800;letter-spacing:.2px}
+.plan-banner .pb-sub{font-size:11.5px;opacity:.95;margin-top:3px;line-height:1.45}
+.plan-banner .pb-quota{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.plan-banner .chip{background:rgba(255,255,255,.22);border:1px solid rgba(255,255,255,.35);
+  border-radius:999px;padding:3px 9px;font-size:10.5px;font-weight:700;white-space:nowrap}
+
+/* chaque carte de la liste des plans a sa propre couleur */
+.plan-card{position:relative;overflow:hidden}
+.plan-card::before{content:"";position:absolute;left:0;top:0;bottom:0;width:6px;background:var(--pc,#15a05a)}
+.plan-card{padding-left:22px}
+.plan-card[data-plan="gratuit"]    {--pc:#f59e0b}
+.plan-card[data-plan="3jours"]     {--pc:#15a05a}
+.plan-card[data-plan="test_10j"]   {--pc:#0ea5e9}
+.plan-card[data-plan="1semaine"]   {--pc:#15a05a}
+.plan-card[data-plan="2semaines"]  {--pc:#0d9488}
+.plan-card[data-plan="mensuel"]    {--pc:#12854a}
+.plan-card[data-plan="1mois"]      {--pc:#12854a}
+.plan-card[data-plan="trimestriel"]{--pc:#7c3aed}
+.plan-card[data-plan="bac"]        {--pc:#7c3aed}
+.plan-card[data-plan="annuel"]     {--pc:#b45309}
+.plan-card.current{background:var(--plansoft)}
+</style>
 </head>
 <body>
 
 <!-- LOGO intégré (SVG) -->
 <svg style="position:absolute;top:-9999px" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
   <defs><linearGradient id="lgA" x1="0" y1="0" x2="1" y2="1">
-    <stop offset="0%" stop-color="#1565d8"/><stop offset="100%" stop-color="#7c3aed"/>
+    <stop offset="0%" stop-color="#15a05a"/><stop offset="100%" stop-color="#12854a"/>
   </linearGradient></defs>
 <rect width="100" height="100" rx="22" fill="url(#lgA)"/>
         <rect x="36.4" y="46.4" width="27.2" height="22.4" rx="4.4" fill="#ffffff"/>
         <polygon points="50,29.2 79.44,43.44 50,57.68 20.56,43.44" fill="#ffffff"/>
-        <polygon points="50,29.2 20.56,43.44 50,57.68" fill="#dbe4ff"/>
+        <polygon points="50,29.2 20.56,43.44 50,57.68" fill="#d6f0e0"/>
         <line x1="72.56" y1="47.6" x2="72.56" y2="58.8" stroke="#ffffff" stroke-width="1.7"/>
         <circle cx="72.56" cy="61.6" r="2.72" fill="#ffffff"/>
 </svg>
@@ -233,9 +281,10 @@ input,textarea,select{font-family:inherit}
         <rect width="100" height="100" rx="22" fill="url(#lgA)"/>
         <rect x="36.4" y="46.4" width="27.2" height="22.4" rx="4.4" fill="#ffffff"/>
         <polygon points="50,29.2 79.44,43.44 50,57.68 20.56,43.44" fill="#ffffff"/>
-        <polygon points="50,29.2 20.56,43.44 50,57.68" fill="#dbe4ff"/>
+        <polygon points="50,29.2 20.56,43.44 50,57.68" fill="#d6f0e0"/>
         <line x1="72.56" y1="47.6" x2="72.56" y2="58.8" stroke="#ffffff" stroke-width="1.7"/>
         <circle cx="72.56" cy="61.6" r="2.72" fill="#ffffff"/>
+</svg>
       <div class="lt">École<span>Max</span></div>
     </div>
     <h3>🎓 Espace Élève</h3>
@@ -282,9 +331,10 @@ input,textarea,select{font-family:inherit}
         <rect width="100" height="100" rx="22" fill="url(#lgA)"/>
         <rect x="36.4" y="46.4" width="27.2" height="22.4" rx="4.4" fill="#ffffff"/>
         <polygon points="50,29.2 79.44,43.44 50,57.68 20.56,43.44" fill="#ffffff"/>
-        <polygon points="50,29.2 20.56,43.44 50,57.68" fill="#dbe4ff"/>
+        <polygon points="50,29.2 20.56,43.44 50,57.68" fill="#d6f0e0"/>
         <line x1="72.56" y1="47.6" x2="72.56" y2="58.8" stroke="#ffffff" stroke-width="1.7"/>
         <circle cx="72.56" cy="61.6" r="2.72" fill="#ffffff"/>
+</svg>
       <div class="logo-text">École<span>Max</span></div>
     </div>
     <div class="header-right">
@@ -296,6 +346,7 @@ input,textarea,select{font-family:inherit}
 
   <!-- TABLEAU DE BORD -->
   <div class="screen" id="screen-home">
+    <div class="plan-banner" id="planBanner"></div>
     <div class="dash-hero">
       <h2>Bonjour, <span id="dashPseudo">Élève</span> 👋</h2>
       <p id="dashPlan">Essai gratuit 48 H · tout débloqué</p>
@@ -331,9 +382,10 @@ input,textarea,select{font-family:inherit}
           <rect width="100" height="100" rx="22" fill="url(#lgA)"/>
         <rect x="36.4" y="46.4" width="27.2" height="22.4" rx="4.4" fill="#ffffff"/>
         <polygon points="50,29.2 79.44,43.44 50,57.68 20.56,43.44" fill="#ffffff"/>
-        <polygon points="50,29.2 20.56,43.44 50,57.68" fill="#dbe4ff"/>
+        <polygon points="50,29.2 20.56,43.44 50,57.68" fill="#d6f0e0"/>
         <line x1="72.56" y1="47.6" x2="72.56" y2="58.8" stroke="#ffffff" stroke-width="1.7"/>
         <circle cx="72.56" cy="61.6" r="2.72" fill="#ffffff"/>
+</svg>
         <div class="logo-text">École<span>Max</span></div>
       </div>
       <p>Créé par SYCHEIKHCORP · Dakar, Sénégal</p>
@@ -534,9 +586,10 @@ input,textarea,select{font-family:inherit}
           <rect width="100" height="100" rx="22" fill="url(#lgA)"/>
         <rect x="36.4" y="46.4" width="27.2" height="22.4" rx="4.4" fill="#ffffff"/>
         <polygon points="50,29.2 79.44,43.44 50,57.68 20.56,43.44" fill="#ffffff"/>
-        <polygon points="50,29.2 20.56,43.44 50,57.68" fill="#dbe4ff"/>
+        <polygon points="50,29.2 20.56,43.44 50,57.68" fill="#d6f0e0"/>
         <line x1="72.56" y1="47.6" x2="72.56" y2="58.8" stroke="#ffffff" stroke-width="1.7"/>
         <circle cx="72.56" cy="61.6" r="2.72" fill="#ffffff"/>
+</svg>
         <div class="logo-text">École<span>Max</span></div>
       </div>
       <p>Créé par SYCHEIKHCORP · Dakar, Sénégal</p>
