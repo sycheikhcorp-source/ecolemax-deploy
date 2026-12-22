@@ -27,8 +27,8 @@ SMTP_PASS = os.environ.get("SMTP_PASS", "")
 JWT_SECRET = os.environ.get("JWT_SECRET", "ecolemax-jwt-secret-v1-2026-change")
 POLLINATIONS_URL = "https://text.pollinations.ai/openai"
 OVH_AI_URL = "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions"
-OVH_AI_MODEL = "Qwen2.5-VL-72B-Instruct"
-OVH_AI_FALLBACK = "Meta-Llama-3_3-70B-Instruct"
+OVH_AI_MODEL = os.environ.get("OVH_AI_MODEL", "gpt-oss-120b")
+OVH_AI_FALLBACK = os.environ.get("OVH_AI_FALLBACK", "Meta-Llama-3_3-70B-Instruct")
 OVH_AI_MAX_TOKENS = 800
 OVH_AI_TIMEOUT = 12
 _POLLINATIONS_MIN_INTERVAL = 2
@@ -103,19 +103,78 @@ GROQ_API_KEY = os.environ.get("GROQ_API_KEY", "").strip()
 OPENAI_API_KEY = os.environ.get("OPENAI_API_KEY", "").strip()
 OVH_AI_TOKEN = os.environ.get("OVH_AI_TOKEN", "").strip()
 
-GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-2.0-flash")
+GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-3.8-flash")
 GROQ_MODEL = os.environ.get("GROQ_MODEL", "llama-3.3-70b-versatile")
 OPENAI_MODEL = os.environ.get("OPENAI_MODEL", "gpt-4o-mini")
 
 
 _GEMINI_MODELES_OK = []   # modèles validés une fois pour toutes (évite les 404 à répétition)
+_GEMINI_DECOUVERTE = {"t": 0.0, "modeles": []}
+_GEMINI_DECOUVERTE_TTL = 6 * 3600   # on redemande la liste 2 fois par jour
+
+
+def _gemini_score(nom):
+    """Note un modèle Gemini : version la plus récente d'abord, 'flash' privilégié."""
+    n = (nom or "").lower()
+    version = (0, 0)
+    m = re.search(r"(\d+)(?:\.(\d+))?", n)
+    if m:
+        version = (int(m.group(1)), int(m.group(2) or 0))
+    flash = 1 if "flash" in n else 0
+    lite = 0 if "lite" in n else 1
+    latest = 1 if "latest" in n else 0
+    return (version, flash, lite, latest)
+
+
+def _gemini_decouvrir(timeout=8):
+    """Liste les modèles Gemini réellement disponibles pour cette clé (cache 6 h).
+
+    Google renomme/supprime ses modèles régulièrement : « gemini-2.0-flash »
+    a par exemple été retiré (404 « no longer available »). En lisant la liste
+    officielle, l'application s'adapte toute seule sans redéploiement.
+    """
+    cle = cle_api("GEMINI_API_KEY")
+    if not cle:
+        return []
+    maintenant = time.time()
+    if _GEMINI_DECOUVERTE["modeles"] and \
+            (maintenant - _GEMINI_DECOUVERTE["t"]) < _GEMINI_DECOUVERTE_TTL:
+        return list(_GEMINI_DECOUVERTE["modeles"])
+    try:
+        url = ("https://generativelanguage.googleapis.com/v1beta/models"
+               "?key=%s&pageSize=200" % cle)
+        req = urllib.request.Request(url)
+        req.add_header("User-Agent", UA_NAVIGATEUR)
+        req.add_header("Accept", "application/json")
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            d = json.loads(resp.read().decode())
+        noms = []
+        for m in (d.get("models") or []):
+            nom = (m.get("name") or "").replace("models/", "").strip()
+            methodes = m.get("supportedGenerationMethods") or []
+            if not nom or "generateContent" not in methodes:
+                continue
+            if any(x in nom.lower() for x in ("embed", "-tts", "image", "audio",
+                                              "live", "veo", "imagen", "aqa")):
+                continue
+            noms.append(nom)
+        noms.sort(key=_gemini_score, reverse=True)
+        if noms:
+            _GEMINI_DECOUVERTE["modeles"] = noms
+            _GEMINI_DECOUVERTE["t"] = maintenant
+        return noms
+    except Exception:
+        return []
 
 
 def _gemini_modeles():
-    """Modèles à essayer : celui du dashboard d'abord, puis les plus récents."""
-    tries = [GEMINI_MODEL]
-    for m in ("gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash",
-              "gemini-2.0-flash-001", "gemini-1.5-flash", "gemini-flash-latest"):
+    """Modèles à essayer : ceux validés, puis la liste officielle, puis les connus."""
+    tries = []
+    if GEMINI_MODEL:
+        tries.append(GEMINI_MODEL)
+    tries.extend(_gemini_decouvrir())
+    for m in ("gemini-3.8-flash", "gemini-3.5-flash", "gemini-2.5-flash",
+              "gemini-2.5-flash-lite", "gemini-flash-latest", "gemini-2.0-flash"):
         if m not in tries:
             tries.append(m)
     return _GEMINI_MODELES_OK + [m for m in tries if m not in _GEMINI_MODELES_OK]
@@ -1301,7 +1360,7 @@ def health():
     return jsonify({
         "status": "ok",
         "service": "ecolemax",
-        "version": "2.4.7",
+        "version": "2.4.8",
         "time": now(),
         "uptime_s": int(time.time() - DEMARRE_A),
         "uptime_h": round((time.time() - DEMARRE_A) / 3600.0, 2),
@@ -2135,6 +2194,11 @@ def api_diag_moteurs():
     resultat = {}
     resultat["groq"] = _sonde_fournisseur("groq")
     resultat["gemini"] = _sonde_fournisseur("gemini")
+    try:
+        resultat["gemini_modeles"] = _gemini_decouvrir()[:8]
+        resultat["gemini_ok"] = _GEMINI_MODELES_OK[:3]
+    except Exception as e:
+        resultat["gemini_modeles"] = "err: %s" % e
     txt = "Bonjour, comment allez-vous ?"
 
     def chrono(nom, fn):
