@@ -139,17 +139,34 @@ def un_eleve(i):
     return out
 
 
+def ia_avec_reessai(scenario, chemin, corps, token, essais=4):
+    """Comme le fait l'application : si l'IA répond « occupé » (file pleine)
+    ou si le proxy renvoie 502/503/429, on réessaie automatiquement."""
+    debut = time.time()
+    dernier = (0, {})
+    for essai in range(essais):
+        code, dt, js, err = req("POST", chemin, corps, token=token, timeout=170)
+        dernier = (code, js)
+        if code == 200 and not js.get("occupe"):
+            note(scenario, 200, (time.time() - debut) * 1000, None if (js.get("reponse") or js.get("ok")) else js)
+            return True
+        if code in (400, 401, 402):
+            note(scenario, code, (time.time() - debut) * 1000, err or js)
+            return False
+        attente = float(js.get("retry_apres") or 4) if isinstance(js, dict) else 4.0
+        if essai + 1 < essais:
+            time.sleep(attente)
+    note(scenario, dernier[0], (time.time() - debut) * 1000, dernier[1])
+    return False
+
+
 def ia_pour(token, i):
-    code, dt, js, err = req("POST", "/api/ai/ask",
-                            {"question": "Explique en 2 phrases ce qu'est une fraction."},
-                            token=token, timeout=170)
-    note("9a. IA question", code, dt, err or (None if js.get("reponse") else js))
-    code, dt, js, err = req("POST", "/api/ai/correct",
-                            {"texte": "je vei a lekole"}, token=token, timeout=170)
-    note("9b. IA correction", code, dt, err)
-    code, dt, js, err = req("POST", "/api/ai/translate",
-                            {"texte": "bonjour", "langue": "en"}, token=token, timeout=170)
-    note("9c. IA traduction", code, dt, err)
+    ia_avec_reessai("9a. IA question", "/api/ai/ask",
+                    {"question": "Explique en 2 phrases ce qu'est une fraction."}, token)
+    ia_avec_reessai("9b. IA correction", "/api/ai/correct",
+                    {"texte": "je vei a lekole"}, token)
+    ia_avec_reessai("9c. IA traduction", "/api/ai/translate",
+                    {"texte": "bonjour", "langue": "en"}, token)
 
 
 def run():

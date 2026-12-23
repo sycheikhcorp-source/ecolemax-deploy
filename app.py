@@ -359,7 +359,104 @@ def _pollinations_raw(prompt, max_tokens=600, timeout=18, system=None):
     return False, "", "Pollinations"
 
 
+# ─────────────────────────────────────────────────────────────────────────────
+# FILE D'ATTENTE IA + RÉESSAI AUTOMATIQUE
+#
+# Pourquoi : sur une petite machine (0,1 vCPU / 512 Mo), six corrections IA
+# simultanées saturent les fils de Gunicorn ET déclenchent la limite du
+# fournisseur ; le proxy coupe la requête au bout de ~28 s → l'élève voit 502.
+#
+# Solution :
+#   • on limite le nombre d'appels IA réellement en vol (IA_MAX_CONCURRENT) ;
+#   • les requêtes en trop attendent leur tour dans une file (IA_ATTENTE_MAX) ;
+#   • chaque appel est réessayé (IA_ESSAIS) tant que le budget le permet ;
+#   • si le budget est dépassé on répond « occupé » en HTTP 200 + Retry-After,
+#     au lieu de laisser la requête expirer en 502 côté proxy.
+# ─────────────────────────────────────────────────────────────────────────────
+IA_MAX_CONCURRENT = max(1, int(os.environ.get("IA_MAX_CONCURRENT", "3")))
+IA_BUDGET = max(5.0, float(os.environ.get("IA_BUDGET", "45")))        # s / requête
+IA_ATTENTE_MAX = max(1.0, float(os.environ.get("IA_ATTENTE_MAX", "10")))
+IA_ESSAIS = max(1, int(os.environ.get("IA_ESSAIS", "2")))
+
+_IA_SEM = threading.BoundedSemaphore(IA_MAX_CONCURRENT)
+_IA_ETAT = {"en_file": 0, "en_cours": 0, "servis": 0, "occupes": 0, "max_en_cours": 0}
+_IA_ETAT_LOCK = threading.Lock()
+
+
+def ia_etat():
+    """Statistiques de la file d'attente IA (exposées dans /health)."""
+    with _IA_ETAT_LOCK:
+        d = dict(_IA_ETAT)
+    d["max_concurrent"] = IA_MAX_CONCURRENT
+    d["budget_s"] = IA_BUDGET
+    d["attente_max_s"] = IA_ATTENTE_MAX
+    d["essais"] = IA_ESSAIS
+    return d
+
+
+def _ia_prendre(max_attente):
+    """Réserve un créneau IA. Retourne (ok, secondes attendues)."""
+    debut = time.time()
+    with _IA_ETAT_LOCK:
+        _IA_ETAT["en_file"] += 1
+    ok = _IA_SEM.acquire(timeout=max_attente)
+    with _IA_ETAT_LOCK:
+        _IA_ETAT["en_file"] = max(0, _IA_ETAT["en_file"] - 1)
+        if ok:
+            _IA_ETAT["en_cours"] += 1
+            if _IA_ETAT["en_cours"] > _IA_ETAT["max_en_cours"]:
+                _IA_ETAT["max_en_cours"] = _IA_ETAT["en_cours"]
+        else:
+            _IA_ETAT["occupes"] += 1
+    return ok, time.time() - debut
+
+
+def _ia_rendre(succes=True):
+    """Libère le créneau IA."""
+    with _IA_ETAT_LOCK:
+        _IA_ETAT["en_cours"] = max(0, _IA_ETAT["en_cours"] - 1)
+        if succes:
+            _IA_ETAT["servis"] += 1
+    try:
+        _IA_SEM.release()
+    except ValueError:
+        pass
+
+
 def ai_smart(prompt, max_tokens=700, temperature=0.4, timeout=None, system=None):
+    """Chaîne de fournisseurs passée par la file d'attente + réessai.
+
+    Retourne (ok, texte, source). source == "occupe" signifie : la file est
+    pleine, il faut réessayer dans quelques secondes (pas une erreur).
+    """
+    debut = time.time()
+    ok_file, _attente = _ia_prendre(IA_ATTENTE_MAX)
+    if not ok_file:
+        return False, "", "occupe"
+    try:
+        reste = IA_BUDGET - (time.time() - debut)
+        if reste < 2.5:
+            return False, "", "occupe"
+        delai = min(timeout or 30.0, max(3.0, reste))
+        dernier = "timeout"
+        for essai in range(IA_ESSAIS):
+            try:
+                ok, txt, src = _ai_smart_interne(prompt, max_tokens, temperature, delai, system)
+            except Exception:
+                ok, txt, src = False, "", "exception"
+            if ok:
+                return True, txt, src
+            dernier = src or dernier
+            if essai + 1 < IA_ESSAIS and (IA_BUDGET - (time.time() - debut)) > 5.0:
+                time.sleep(1.0)
+                continue
+            break
+        return False, "", dernier
+    finally:
+        _ia_rendre()
+
+
+def _ai_smart_interne(prompt, max_tokens=700, temperature=0.4, timeout=None, system=None):
     """Chaîne de fournisseurs : clés API d'abord, puis OVH (disjoncteur), puis Pollinations."""
     timeout = timeout or OVH_AI_TIMEOUT
 
@@ -1085,7 +1182,11 @@ def reponse_ia(q, plan=None):
             return {"reponse": text, "source": src, "succes": True}
     except Exception:
         pass
-    return {"reponse": get_local_reponse(q_send), "source": "Local", "succes": True}
+    # Tous les fournisseurs ont échoué (ou la file est pleine) : plutôt qu'une
+    # réponse générique inutile, on invite le client à réessayer tout de suite.
+    return {"reponse": "", "source": "File d'attente", "succes": False,
+            "occupe": True, "retry_apres": 4,
+            "message": "L'IA est très sollicitée. Nouvelle tentative automatique..."}
 
 def reponse_ia_vision(q, image_b64, plan=None):
     q_send = q[:500] if q else "Décris et analyse cette image de façon pédagogique."
@@ -1366,6 +1467,7 @@ def health():
         "uptime_h": round((time.time() - DEMARRE_A) / 3600.0, 2),
         "keepalive": etat_veille(),
         "sauvegarde": _SAUVEGARDE.etat() if "_SAUVEGARDE" in globals() else None,
+        "ia": ia_etat(),
     })
 
 
@@ -1721,6 +1823,22 @@ def api_me():
                     "plan":p,"usage":dict(usage) if usage else None,
                     "notifications_non_lues":nb_notif,"favoris":nb_fav})
 
+
+def _reponse_ia_http(r):
+    """Réponse JSON d'un endpoint IA.
+
+    Si la file d'attente est saturée, on renvoie quand même HTTP 200 avec
+    {"occupe": true} + un en-tête Retry-After : le client réessaie
+    automatiquement, au lieu de recevoir un 502 du proxy.
+    """
+    if isinstance(r, dict) and r.get("occupe"):
+        resp = jsonify(r)
+        resp.status_code = 200
+        resp.headers["Retry-After"] = str(int(r.get("retry_apres", 4)))
+        return resp
+    return jsonify(r)
+
+
 @app.route("/api/ai/ask", methods=["POST"])
 def api_ai_ask():
     u = get_user_by_token(request)
@@ -1738,7 +1856,7 @@ def api_ai_ask():
     else:
         r = reponse_ia(q, p)
     log_sec(u["id"], "ia_question", q[:100] if q else "[photo]")
-    return jsonify(r)
+    return _reponse_ia_http(r)
 
 @app.route("/api/ai/photo", methods=["POST"])
 def api_ai_photo():
@@ -1778,13 +1896,14 @@ def api_ai_correct():
         return jsonify({"erreur":"Texte trop court (10+ caractères)"}), 400
     question = ("Corrige ce texte en français. Affiche d'abord le texte corrigé, puis explique chaque erreur. Texte : " + texte[:1500])
     r = reponse_ia(question, p)
-    c = db()
-    c.execute("INSERT INTO corrections (user_id,original,corrige,explication,date) VALUES (?,?,?,?,?)",
-              (u["id"], texte[:500], r.get("reponse",""), "", now()))
-    c.commit()
-    c.close()
+    if not r.get("occupe"):          # on n'enregistre pas une correction vide
+        c = db()
+        c.execute("INSERT INTO corrections (user_id,original,corrige,explication,date) VALUES (?,?,?,?,?)",
+                  (u["id"], texte[:500], r.get("reponse",""), "", now()))
+        c.commit()
+        c.close()
     log_sec(u["id"], "correction_texte", "Correction texte")
-    return jsonify(r)
+    return _reponse_ia_http(r)
 
 @app.route("/api/ai/translate", methods=["POST"])
 def api_ai_translate():
@@ -1800,7 +1919,7 @@ def api_ai_translate():
     if not texte or len(texte.strip()) < 1: return jsonify({"erreur":"Texte trop court"}), 400
     r = reponse_traduction(texte, lang, p)
     log_sec(u["id"], "traduction", lang + ": " + texte[:80])
-    return jsonify(r)
+    return _reponse_ia_http(r)
 
 @app.route("/api/exercise/reponse", methods=["POST"])
 def api_exercise_reponse():
