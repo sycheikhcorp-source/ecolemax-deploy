@@ -2266,6 +2266,16 @@ def api_admin_backup():
     return Response(dump, mimetype="application/sql",
                     headers={"Content-Disposition":"attachment; filename=ecolemax-backup.sql"})
 
+_CHAMPS_SENSIBLES = ("mot_de_passe", "recovery_code", "reset_token", "phone_code")
+
+def _user_public(row):
+    """Retire les secrets d'une ligne users avant envoi au dashboard."""
+    d = dict(row)
+    for k in _CHAMPS_SENSIBLES:
+        d.pop(k, None)
+    d["mot_de_passe_masque"] = "••••••••"
+    return d
+
 @app.route("/api/admin/users")
 def api_admin_users():
     if request.headers.get("X-Admin-Password","") != ADMIN_PASSWORD:
@@ -2273,7 +2283,7 @@ def api_admin_users():
     c = db()
     rows = c.execute("SELECT * FROM users ORDER BY created_at DESC").fetchall()
     c.close()
-    return jsonify([dict(r) for r in rows])
+    return jsonify([_user_public(r) for r in rows])
 
 @app.route("/api/admin/user/block", methods=["POST"])
 def api_admin_user_block():
