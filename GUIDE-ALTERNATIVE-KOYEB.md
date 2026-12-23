@@ -52,11 +52,14 @@ https://app.koyeb.com/deploy?type=git&builder=docker&repository=github.com/syche
 
 Réglages à vérifier dans l'écran de déploiement :
 
-- **Builder** : Dockerfile (détecté automatiquement)
+- **Builder** : `dockerfile` (le paramètre du lien est déjà correct)
 - **Instance** : `Free` / `eco-nano` (0,1 vCPU · 512 Mo)
 - **Port** : `8000` · protocole HTTP · health check `/health`
 - **Région** : `Washington, D.C.` (iad) ou `Paris` (cdg) — la plus proche des élèves
 - **Variables** : `ADMIN_PASSWORD=ecolemax2026` · `DB_PATH=/app/ecolemax.db` · `KEEPALIVE=0`
+- *(optionnel mais recommandé)* `GITHUB_TOKEN` : un jeton GitHub *fine-grained* avec
+  `Contents: Read and write` sur `ecolemax-deploy` → la sauvegarde automatique des
+  inscriptions repart vers GitHub à chaque changement.
 
 > ⚠️ Ne pas mettre `GEMINI_API_KEY` ici : la clé est déjà dans la table `reglages`
 > de la base, restaurée automatiquement depuis GitHub au démarrage.
