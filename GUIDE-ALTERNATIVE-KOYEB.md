@@ -6,6 +6,27 @@
 
 ---
 
+## 0. ⚠️ Important : comment déclencher le déploiement
+
+L'agent ne peut **pas** se connecter à un compte Koyeb avec une simple adresse
+e-mail : l'API Koyeb renvoie `401 authentication_error` sans jeton, et il n'y a
+ni mot de passe ni session navigateur à utiliser.
+
+Deux façons de lancer le déploiement, toutes deux en moins d'une minute :
+
+**A. Le lien 1-clic (recommandé)** — être connecté à Koyeb dans son navigateur,
+ouvrir l'URL du §2, vérifier les réglages, cliquer **Deploy**.
+
+**B. À la main** — Koyeb → *Create Service* → **GitHub** →
+`sycheikhcorp-source/ecolemax-deploy` → branche `main` → builder **Dockerfile** →
+instance **Free (eco-nano)** → port **8000 / HTTP** → health check `/health` →
+variables du §2 → **Deploy**.
+
+Une fois l'URL `.koyeb.app` obtenue, la coller au chat : la batterie de tests
+du §4 est rejouée dessus automatiquement.
+
+---
+
 ## 1. Pourquoi Koyeb
 
 | Critère | Render (gratuit) | **Koyeb (gratuit)** | PythonAnywhere (gratuit) |
@@ -108,3 +129,34 @@ bascule le DNS ou on renvoie une nouvelle URL aux élèves.
 
 ❌ **PythonAnywhere** : à écarter, l'accès internet sortant est limité à une
 liste blanche → l'IA (Gemini / OVH / Pollinations) ne fonctionnerait pas.
+
+---
+
+## 7. Ce qui a été corrigé le 23/12 (à savoir avant de déployer ailleurs)
+
+**Le piège évité :** le `.dockerignore` excluait `*.db`. Un conteneur Koyeb
+aurait donc démarré **sans la bibliothèque** : 528 exercices au lieu de
+**71 442**, et 7 formules d'abonnement au lieu de 10.
+
+Corrigé : `ecolemax.db` fait désormais partie de l'image (seul `app.db`,
+inutilisé, reste exclu). Vérifié en local sur une arborescence « conteneur »
+fraîche :
+
+| Contrôle | Résultat |
+|---|---|
+| Formules d'abonnement | **10** |
+| Exercices | **71 442** |
+| Quiz | **26 653** |
+| Élèves déjà connus | **228** |
+| Inscription / connexion | OK |
+| IA **sans aucune clé API** | OK → repli `Pollinations/openai-fast` |
+
+➡️ Koyeb n'a donc **aucune clé API à recevoir** : Gemini/Groq/DeepL sont
+chargées depuis `/etc/secrets/cles.env` sur Render, et à défaut l'application
+bascule seule sur Pollinations (réponse IA réelle, testée).
+
+**Autre point relevé :** la sauvegarde GitHub `sauvegarde/etat.json` est figée
+au 22/12 20:00 (228 élèves) alors que le serveur en compte 248. Les
+inscriptions récentes ne sont donc **pas** repoussées vers GitHub. À traiter
+avant le test des 60 élèves — sinon un redéploiement pourrait faire disparaître
+les nouveaux comptes.
