@@ -31,11 +31,20 @@ import concurrent.futures as cf
 
 BASE = (sys.argv[1] if len(sys.argv) > 1 else "https://ecolemax.onrender.com").rstrip("/")
 N = 60
+WORKERS = 60          # nombre d'élèves réellement simultanés
+SKIP_REGISTER = False
 for i, a in enumerate(sys.argv):
     if a == "--n" and i + 1 < len(sys.argv):
         N = int(sys.argv[i + 1])
+    if a == "--workers" and i + 1 < len(sys.argv):
+        WORKERS = int(sys.argv[i + 1])
+    if a == "--run" and i + 1 < len(sys.argv):
+        RUN = sys.argv[i + 1]
+    if a == "--skip-register":
+        SKIP_REGISTER = True
+if "--run" not in sys.argv:
+    RUN = str(int(time.time()))[-6:]
 N_IA = max(1, min(8, N // 10))
-RUN = str(int(time.time()))[-6:]
 ADMIN_PW = "ecolemax2026"
 MDP = "Test@1234"
 
@@ -84,11 +93,13 @@ def un_eleve(i):
     pseudo = "eleve%s_%02d" % (RUN, i)
     out = {"pseudo": pseudo}
 
-    code, dt, js, err = req("POST", "/api/register", {
-        "pseudo": pseudo, "mot_de_passe": MDP,
-        "email": "%s@test.sn" % pseudo, "niveau": "Terminale"})
-    note("1. inscription", code, dt, err or (None if js.get("token") else js))
-    token = js.get("token") or ""
+    token = ""
+    if not SKIP_REGISTER:
+        code, dt, js, err = req("POST", "/api/register", {
+            "pseudo": pseudo, "mot_de_passe": MDP,
+            "email": "%s@test.sn" % pseudo, "niveau": "Terminale"})
+        note("1. inscription", code, dt, err or (None if js.get("token") else js))
+        token = js.get("token") or ""
 
     code, dt, js, err = req("POST", "/api/login", {"pseudo": pseudo, "mot_de_passe": MDP})
     note("2. connexion", code, dt, err or (None if js.get("token") else js))
@@ -131,20 +142,22 @@ def un_eleve(i):
 def ia_pour(token, i):
     code, dt, js, err = req("POST", "/api/ai/ask",
                             {"question": "Explique en 2 phrases ce qu'est une fraction."},
-                            token=token, timeout=120)
+                            token=token, timeout=170)
     note("9a. IA question", code, dt, err or (None if js.get("reponse") else js))
     code, dt, js, err = req("POST", "/api/ai/correct",
-                            {"texte": "je vei a lekole"}, token=token, timeout=120)
+                            {"texte": "je vei a lekole"}, token=token, timeout=170)
     note("9b. IA correction", code, dt, err)
     code, dt, js, err = req("POST", "/api/ai/translate",
-                            {"texte": "bonjour", "langue": "en"}, token=token, timeout=120)
+                            {"texte": "bonjour", "langue": "en"}, token=token, timeout=170)
     note("9c. IA traduction", code, dt, err)
 
 
 def run():
     print("=" * 78)
     print("  ÉCOLEMAX — BATTERIE %d ÉLÈVES  ·  %s" % (N, BASE))
-    print("  run=%s  ·  %s" % (RUN, time.strftime("%Y-%m-%d %H:%M:%S")))
+    print("  run=%s  ·  simultanéité=%d  ·  inscription=%s  ·  %s"
+          % (RUN, WORKERS, "non" if SKIP_REGISTER else "oui",
+             time.strftime("%Y-%m-%d %H:%M:%S")))
     print("=" * 78)
 
     # 0. santé
@@ -153,7 +166,7 @@ def run():
 
     t0 = time.time()
     eleves = []
-    with cf.ThreadPoolExecutor(max_workers=N) as ex:
+    with cf.ThreadPoolExecutor(max_workers=WORKERS) as ex:
         for r in ex.map(un_eleve, range(N)):
             eleves.append(r)
     print("  [%d élèves : inscription + parcours complet en %.0f s]"
@@ -162,7 +175,7 @@ def run():
     # IA sur un sous-ensemble
     avec_jeton = [e for e in eleves if e.get("token")]
     t0 = time.time()
-    with cf.ThreadPoolExecutor(max_workers=N_IA) as ex:
+    with cf.ThreadPoolExecutor(max_workers=min(N_IA, WORKERS)) as ex:
         futs = [ex.submit(ia_pour, e["token"], i)
                 for i, e in enumerate(avec_jeton[:N_IA])]
         for f in cf.as_completed(futs):

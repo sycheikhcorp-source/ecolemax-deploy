@@ -30,7 +30,7 @@ else
 fi
 
 WORKERS="${WEB_CONCURRENCY:-2}"
-THREADS="${WEB_THREADS:-4}"
+THREADS="${WEB_THREADS:-8}"   # 8 fils : les appels IA sont lents (I/O), ca evite la file d attente
 PORT="${PORT:-8000}"
 
 echo "[start] gunicorn ${WORKERS} workers x ${THREADS} threads sur 0.0.0.0:${PORT}"

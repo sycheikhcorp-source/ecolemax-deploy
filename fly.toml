@@ -17,7 +17,7 @@ primary_region = "cdg"          # Paris (cdg) — le plus proche des élèves
   ADMIN_PASSWORD = "ecolemax2026"
   KEEPALIVE = "0"               # inutile ici : Fly ne dort jamais (voir ci-dessous)
   WEB_CONCURRENCY = "2"
-  WEB_THREADS = "4"
+  WEB_THREADS = "8"
   DATA_DIR = "/data"
 
 # ── Disque persistant : les inscriptions survivent aux redéploiements ──

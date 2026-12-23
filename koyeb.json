@@ -25,7 +25,7 @@
     "DB_PATH": "/app/ecolemax.db",
     "KEEPALIVE": "0",
     "WEB_CONCURRENCY": "2",
-    "WEB_THREADS": "4"
+    "WEB_THREADS": "8"
   },
   "deploy_url": "https://app.koyeb.com/deploy?type=git&builder=dockerfile&repository=github.com/sycheikhcorp-source/ecolemax-deploy&branch=main&name=ecolemax&ports=8000;http;/&env[ADMIN_PASSWORD]=ecolemax2026&env[DB_PATH]=/app/ecolemax.db&env[KEEPALIVE]=0"
 }
