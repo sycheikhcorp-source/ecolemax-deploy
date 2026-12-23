@@ -18,6 +18,7 @@ import content_gen as G
 # ─────────────────────────────────────────────────────────────
 FAITS = []          # [(question, reponse, explication)]
 _INDEX = []         # [(mots, idx)]
+_INDEX_Q = []       # mots de la QUESTION du fait uniquement (précision)
 
 _STOP = set("""
 le la les un une des du de d au aux a et ou ou est sont etait etaient quel quelle quels quelles
@@ -47,6 +48,7 @@ def _ajouter(question, reponse, explication=""):
             return
         FAITS.append((q, r, e))
         _INDEX.append(mots)
+        _INDEX_Q.append(set(_norm(q)))
     except Exception:
         pass
 
@@ -108,8 +110,18 @@ def _construire():
             pass
 
 
-def chercher_fait(question, seuil=0.42):
-    """Retourne (question, reponse, explication, score) du meilleur fait."""
+SEUIL_SUR = 0.75       # correspondance sûre : réponse hors ligne immédiate
+SEUIL_APPROX = 0.45    # correspondance approchée : dernier recours si le réseau échoue
+
+
+def chercher_fait(question, seuil=SEUIL_APPROX):
+    """Retourne (question, reponse, explication, score) du meilleur fait.
+
+    Le score est un F1 entre les mots de la question posée et ceux de la
+    QUESTION du fait (et non de sa réponse : sinon un seul mot-clé commun
+    suffisait à déclencher une réponse hors sujet, p. ex. « Qu'est-ce que la
+    photosynthèse ? » recevait la réponse à « Où se déroule la photosynthèse ? »).
+    """
     _construire()
     mots = set(_norm(question))
     if not mots:
@@ -120,11 +132,17 @@ def chercher_fait(question, seuil=0.42):
     for i, idx in enumerate(_INDEX):
         if not idx:
             continue
-        inter = len(mots & idx)
+        if not (mots & idx):
+            continue
+        qmots = _INDEX_Q[i] if i < len(_INDEX_Q) else set()
+        if not qmots:
+            continue
+        inter = len(mots & qmots)
         if inter == 0:
             continue
-        couverture = inter / float(len(mots))
-        score = couverture * (0.55 + 0.45 * min(1.0, inter / 3.0))
+        cov_user = inter / float(len(mots))
+        cov_fait = inter / float(len(qmots))
+        score = 2.0 * cov_user * cov_fait / (cov_user + cov_fait)
         if score > best_score:
             best_score, best = score, i
     if best is None or best_score < seuil:
@@ -291,43 +309,78 @@ def chercher_cours(question, conn, seuil=0.45):
     return titre, extrait
 
 
-def repondre_localement(question, conn=None):
+_AUCUNE = ("Je n'ai pas trouvé de réponse précise hors ligne. Reformule ta question "
+           "en une phrase courte (ex. « Quelle est la capitale du Mali ? », "
+           "« Combien font 25 % de 80 ? »). Le professeur IA en ligne répondra "
+           "en détail dès que la connexion le permet.")
+
+
+def reponse_avec_score(question, conn=None, seuil=SEUIL_APPROX):
+    """Réponse hors ligne + indice de confiance (0.0 → 1.0).
+
+    Permet à l'appelant de choisir sa stratégie :
+      • score >= SEUIL_SUR   → on répond tout de suite, sans réseau ;
+      • SEUIL_APPROX <= score < SEUIL_SUR → réponse approchée, à n'utiliser
+        que si le professeur IA en ligne n'a pas pu répondre ;
+      • score 0 → aucune correspondance (texte vide).
+    """
     q = (question or "").strip()
     if not q:
-        return "Pose-moi une question : un calcul, une définition, une date, une règle de grammaire…"
+        return "", 0.0
 
+    # 1) calculs et conjugaisons : déterministes, donc toujours sûrs
     for essai in (_essai_calcul, _essai_conjugaison):
         try:
             r = essai(q)
         except Exception:
             r = None
         if r:
-            return r
+            return r, 1.0
 
+    # 2) fait vérifié de la bibliothèque
     try:
-        hit = chercher_fait(q)
+        hit = chercher_fait(q, seuil)
     except Exception:
         hit = None
     if hit:
-        hq, hr, he, _score = hit
+        hq, hr, he, score = hit
         txt = "**Réponse : %s**" % hr
         if he:
             txt += "\n\n%s" % he
         if hq and _norm(hq) != _norm(q):
             txt += "\n\n_Question liée : %s_" % hq
-        return txt
+        return txt, float(score)
 
+    # 3) cours enregistrés en base
     if conn is not None:
         try:
             cr = chercher_cours(q, conn)
             if cr:
-                return "**%s**\n\n%s" % (cr[0], cr[1])
+                return "**%s**\n\n%s" % (cr[0], cr[1]), 0.8
         except Exception:
             pass
 
-    return ("Je n'ai pas trouvé de réponse précise hors ligne. Reformule ta question "
-            "en une phrase courte (ex. « Quelle est la capitale du Mali ? », « Combien font 25 % de 80 ? »). "
-            "Le professeur IA en ligne répondra en détail dès que la connexion le permet.")
+    return "", 0.0
+
+
+def repondre_localement(question, conn=None, seuil=SEUIL_APPROX, strict=False):
+    """Réponse hors ligne en texte (compatibilité).
+
+    strict=True n'accepte que les correspondances sûres (score >= SEUIL_SUR).
+    """
+    txt, score = reponse_avec_score(question, conn, seuil)
+    if not txt or (strict and score < SEUIL_SUR):
+        return _AUCUNE
+    return txt
+
+
+def confiance(question, conn=None):
+    """Score de confiance seul (0.0 si aucune correspondance)."""
+    try:
+        _txt, sc = reponse_avec_score(question, conn)
+        return sc
+    except Exception:
+        return 0.0
 
 
 if __name__ == "__main__":

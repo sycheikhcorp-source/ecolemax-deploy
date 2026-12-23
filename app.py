@@ -1164,17 +1164,25 @@ def get_local_reponse(q):
 
 def reponse_ia(q, plan=None):
     q_send = q[:1500]
-    # 1) réponse locale instantanée (si la question correspond à un fait vérifié)
+
+    # 1) bibliothèque locale, avec indice de confiance.
+    #    · confiance >= SEUIL_SUR  → réponse immédiate, zéro réseau ;
+    #    · confiance moyenne       → on garde la réponse sous le coude, mais on
+    #      demande d'abord au professeur IA en ligne (meilleure explication).
+    local_txt, local_score = "", 0.0
     try:
-        local = local_engine.repondre_localement(q_send)
-        if local and not local.startswith("Je n'ai pas trouvé"):
-            return {"reponse": local, "source": "ÉcoleMax Local", "succes": True, "instant": True}
+        local_txt, local_score = local_engine.reponse_avec_score(q_send)
     except Exception:
-        pass
+        local_txt, local_score = "", 0.0
+    if local_txt and local_score >= local_engine.SEUIL_SUR:
+        return {"reponse": local_txt, "source": "ÉcoleMax Local", "succes": True, "instant": True}
+
     # 2) cache
     hit = ai_cache_get("ask", q_send)
     if hit:
         return {"reponse": hit, "source": "Cache", "succes": True, "cache": True}
+
+    # 3) professeur IA en ligne (Gemini / OVH / Pollinations, via la file d'attente)
     try:
         ok, text, src = ai_smart(q_send, max_tokens=OVH_AI_MAX_TOKENS)
         if ok:
@@ -1182,8 +1190,14 @@ def reponse_ia(q, plan=None):
             return {"reponse": text, "source": src, "succes": True}
     except Exception:
         pass
-    # Tous les fournisseurs ont échoué (ou la file est pleine) : plutôt qu'une
-    # réponse générique inutile, on invite le client à réessayer tout de suite.
+
+    # 4) réseau indisponible : la réponse locale approchée reste meilleure que rien
+    if local_txt:
+        return {"reponse": local_txt, "source": "ÉcoleMax Local",
+                "succes": True, "approximatif": True}
+
+    # 5) Tous les fournisseurs ont échoué (ou la file est pleine) : plutôt qu'une
+    #    réponse générique inutile, on invite le client à réessayer tout de suite.
     return {"reponse": "", "source": "File d'attente", "succes": False,
             "occupe": True, "retry_apres": 4,
             "message": "L'IA est très sollicitée. Nouvelle tentative automatique..."}
