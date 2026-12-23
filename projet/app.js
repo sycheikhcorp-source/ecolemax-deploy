@@ -82,17 +82,16 @@ function renderProfPlans(planCourant){
 }
 async function quickChangePlan(code){
   if (!code) return;
-  var al = document.getElementById("profPlanAlert");
-  function dire(txt, ok){ if (al){ al.textContent = txt; al.className = "alert " + (ok ? "ok" : "err"); } else { alert(txt); } }
+  function dire(txt, ok){ var al = document.getElementById("profPlanAlert"); if (al){ al.textContent = txt; al.className = "alert " + (ok ? "ok" : "err"); al.style.display = "block"; } else { alert(txt); } }
   dire("Traitement…", true);
   try {
     var r = await fetch(API + "/api/change_plan", {method:"POST", headers:{"Content-Type":"application/json","Authorization":"Bearer " + TOKEN},
       body: JSON.stringify({plan: code, method: "wave"})});
     var d = await r.json();
     if (d.erreur) { dire("⚠️ " + d.erreur, false); return; }
-    if (d.gratuit) { dire("✅ " + d.message, true); }
-    else { dire("✅ " + d.plan + " — " + d.montant + " FCFA. Réf : " + d.reference + "\n" + d.instructions, true); }
+    var message = d.gratuit ? ("✅ " + d.message) : ("✅ " + d.plan + " — " + d.montant + " FCFA. Réf : " + d.reference + "\n" + d.instructions);
     try { await loadProfile(); } catch(e){}
     try { await loadAbonnement(); } catch(e){}
+    dire(message, true); /* après re-rendu du profil : garde le message visible */
   } catch (err) { dire("⚠️ Erreur réseau : " + err.message, false); }
 }

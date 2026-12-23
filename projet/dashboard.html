@@ -644,9 +644,8 @@ function startLive(){
 let LOGS = {actions:[], audit:[], erreurs:[], compteurs:{}};
 async function loadLogs(){
   try {
-    const r = await api('/api/admin/logs?n=400');
-    const d = await r.json();
-    if (!d.ok) return;
+    const d = await api('/api/admin/logs?n=400');
+    if (!d || !d.ok) return;
     LOGS = d;
     const sel = $('logAction');
     if (sel && sel.options.length <= 1){
