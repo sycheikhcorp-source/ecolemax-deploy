@@ -1,1 +1,1 @@
-https://app.koyeb.com/deploy?repo=sycheikhcorp-source/ecolemax-deploy&branch=main&builder=docker&name=ecolemax&instance_type=s-01&port=8000
+https://app.koyeb.com/deploy?type=git&builder=docker&repository=github.com/sycheikhcorp-source/ecolemax-deploy&branch=main&name=ecolemax&ports=8000;http;/&env[ADMIN_PASSWORD]=ecolemax2026&env[DB_PATH]=/app/ecolemax.db&env[KEEPALIVE]=0

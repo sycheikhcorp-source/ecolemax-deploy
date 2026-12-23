@@ -1,17 +1,29 @@
 {
   "name": "ecolemax",
   "description": "Plateforme Éducative ÉcoleMax - IA, Exercices, Quiz, Bibliothèque",
-  "repository": "https://github.com/sycheikhcorp-source/ecolemax-deploy",
+  "repository": "github.com/sycheikhcorp-source/ecolemax-deploy",
   "branch": "main",
   "builder": "docker",
-  "instance_type": "s-01",
-  "region": "blr1",
+  "dockerfile": "Dockerfile",
+  "instance_type": "free",
+  "regions": ["iad", "cdg"],
+  "ports": [
+    {
+      "port": 8000,
+      "protocol": "http",
+      "path": "/"
+    }
+  ],
+  "healthcheck": {
+    "path": "/health",
+    "grace_period": 30
+  },
   "env": {
     "ADMIN_PASSWORD": "ecolemax2026",
-    "DB_PATH": "/home/app/ecolemax.db"
+    "DB_PATH": "/app/ecolemax.db",
+    "KEEPALIVE": "0",
+    "WEB_CONCURRENCY": "2",
+    "WEB_THREADS": "4"
   },
-  "port": 8000,
-  "healthcheck": {
-    "path": "/health"
-  }
+  "deploy_url": "https://app.koyeb.com/deploy?type=git&builder=docker&repository=github.com/sycheikhcorp-source/ecolemax-deploy&branch=main&name=ecolemax&ports=8000;http;/&env[ADMIN_PASSWORD]=ecolemax2026&env[DB_PATH]=/app/ecolemax.db&env[KEEPALIVE]=0"
 }
