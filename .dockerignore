@@ -4,9 +4,16 @@ __pycache__
 *.pyd
 .git
 .github
-*.db
+# app.db n'est pas la base utilisée par l'application : on l'exclut.
+# ecolemax.db, en revanche, DOIT être dans l'image : c'est elle qui contient
+# la bibliothèque complète (71 442 exercices + les 10 formules d'abonnement).
+# Sans elle, le conteneur démarre avec seulement les 528 exercices de secours.
+app.db
 *.bak
+*.bak_*
+ecolemax.db.avant-contenu-*
 __redeploy__
-README.md
 .env
 node_modules
+.apk-build
+android-app/build
