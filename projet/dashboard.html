@@ -347,6 +347,7 @@ tbody tr.nouveau{animation:rowNew 3s ease}
       <button data-v="abonnes">Abonnés</button>
       <button data-v="paiements">Paiements</button>
       <button data-v="utilisateurs">Utilisateurs</button>
+      <button data-v="journal">Journal <span id="nLogs"></span></button>
       <button data-v="contenu">Contenu &amp; Système</button>
     </div>
 
@@ -473,6 +474,31 @@ tbody tr.nouveau{animation:rowNew 3s ease}
     </div>
 
     <!-- CONTENU -->
+    <!-- JOURNAL / LOGS -->
+    <div class="view" id="v-journal">
+      <div class="card">
+        <div class="card-head"><div class="card-title">📜 Journal des actions</div><span class="card-badge" id="badge-logs">—</span></div>
+        <div class="card-body">
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
+            <button class="btn-sm" onclick="loadLogs()">Actualiser</button>
+            <select id="logAction" onchange="renderLogs()" style="padding:7px;border:1px solid #dfe5ee;border-radius:8px;background:#fff">
+              <option value="">Toutes les actions</option>
+            </select>
+            <input id="logSearch" placeholder="Rechercher pseudo, détail…" oninput="renderLogs()"
+                   style="flex:1;min-width:170px;padding:7px;border:1px solid #dfe5ee;border-radius:8px">
+          </div>
+          <div class="tbl-wrap"><table>
+            <thead><tr><th>Date</th><th>Élève</th><th>Action</th><th>Détail</th></tr></thead>
+            <tbody id="tb-logs"></tbody>
+          </table></div>
+        </div>
+      </div>
+      <div class="card" style="margin-top:16px">
+        <div class="card-head"><div class="card-title">⚠️ Erreurs serveur récentes</div><span class="card-badge" id="badge-err">0</span></div>
+        <div class="card-body"><div id="err-list"></div></div>
+      </div>
+    </div>
+
     <div class="view" id="v-contenu">
       <div class="card">
         <div class="card-head"><div class="card-title">Contenu pédagogique</div><span class="card-badge">base de données</span></div>
@@ -609,17 +635,65 @@ function startLive(){
   refresh();
   try { restaurerCles(); } catch(e){}
   try { loadKeys(); } catch(e){}
+  try { loadLogs(); } catch(e){}
   if (timer) clearInterval(timer);
   timer = setInterval(refresh, 5000);
 }
+
+/* ---------------- JOURNAL / LOGS ---------------- */
+let LOGS = {actions:[], audit:[], erreurs:[], compteurs:{}};
+async function loadLogs(){
+  try {
+    const r = await api('/api/admin/logs?n=400');
+    const d = await r.json();
+    if (!d.ok) return;
+    LOGS = d;
+    const sel = $('logAction');
+    if (sel && sel.options.length <= 1){
+      Object.keys(d.compteurs || {}).sort().forEach(a => {
+        const o = document.createElement('option');
+        o.value = a; o.textContent = a + ' (' + d.compteurs[a] + ')';
+        sel.appendChild(o);
+      });
+    }
+    if ($('nLogs')) $('nLogs').textContent = '';
+    if ($('badge-logs')) $('badge-logs').textContent = nf(d.total_actions || 0) + ' actions';
+    if ($('badge-err')) $('badge-err').textContent = (d.erreurs || []).length;
+    renderLogs();
+  } catch(e){}
+}
+function renderLogs(){
+  const fAct = ($('logAction') && $('logAction').value) || '';
+  const fTxt = (($('logSearch') && $('logSearch').value) || '').toLowerCase();
+  const rows = (LOGS.actions || []).filter(a => {
+    if (fAct && a.action !== fAct) return false;
+    if (fTxt && !((a.pseudo||'') + ' ' + (a.detail||'') + ' ' + (a.action||'')).toLowerCase().includes(fTxt)) return false;
+    return true;
+  });
+  $('tb-logs').innerHTML = rows.length
+    ? rows.map(a => '<tr><td class="muted">' + esc(fmtDate(a.date)) + '</td>' +
+        '<td>' + esc(a.pseudo || ('#' + (a.user_id || '—'))) + '</td>' +
+        '<td><span class="tag">' + esc(a.action || '—') + '</span></td>' +
+        '<td class="muted">' + esc(a.detail || '—') + '</td></tr>').join('')
+    : emptyRow(4, 'Aucune action pour ce filtre');
+  const errs = LOGS.erreurs || [];
+  $('err-list').innerHTML = errs.length
+    ? errs.map(e => '<div class="act-row"><span class="act-dot" style="background:#d64545"></span>' +
+        '<span><strong>' + esc(e.source || '') + '</strong> · ' + esc(e.message || '') + '</span>' +
+        '<span class="act-time">' + esc(fmtDate(e.date)) + '</span></div>').join('')
+    : '<div class="empty"><p>Aucune erreur serveur enregistrée ✅</p></div>';
+}
 function manualRefresh(){ refresh(); toast('Actualisé', 'info'); }
 
+let _tickLogs = 0;
 async function refresh(){
   try {
     const d = await api('/api/admin/live');
     LIVE = d;
     $('liveBox').classList.remove('dead');
     renderAll(d);
+    const vueJournal = $('v-journal');
+    if (vueJournal && vueJournal.classList.contains('on') && (++_tickLogs % 3 === 0)) loadLogs();
   } catch (err) {
     if (err.message !== 'Session expirée') {
       $('liveBox').classList.add('dead');

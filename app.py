@@ -29,19 +29,30 @@ POLLINATIONS_URL = "https://text.pollinations.ai/openai"
 OVH_AI_URL = "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions"
 OVH_AI_MODEL = os.environ.get("OVH_AI_MODEL", "gpt-oss-120b")
 OVH_AI_FALLBACK = os.environ.get("OVH_AI_FALLBACK", "Meta-Llama-3_3-70B-Instruct")
-OVH_AI_MAX_TOKENS = 800
+OVH_AI_MAX_TOKENS = 1200
 OVH_AI_TIMEOUT = 12
 _POLLINATIONS_MIN_INTERVAL = 2
 _ai_sem = threading.BoundedSemaphore(12)  # max 5 appels IA simultanés (évite la saturation du fournisseur)
 
 
 # ─── Fournisseurs IA : disjoncteur + repli intelligent (latence minimale) ───
-_SYS_IA_BASE = ("Tu es un professeur clair et concis. Réponds en français, "
-                "6 lignes maximum, adapté au niveau de l'élève.")
+_SYS_IA_BASE = (
+    "Tu es le professeur d'ÉcoleMax. Ton objectif : des réponses EXACTES et claires. "
+    "Règles absolues : "
+    "1) Tu commences par la réponse directe, en une phrase. "
+    "2) Tu expliques ensuite en 3 à 8 lignes, avec les mots justes (dates, formules, définitions, "
+    "orthographe exactes : vérifie chaque terme avant de l'écrire). "
+    "3) Tu termines par un exemple concret, un calcul détaillé ou un moyen mnémotechnique. "
+    "4) Tu adaptes le vocabulaire et la difficulté au niveau indiqué. "
+    "5) Si un fait est incertain ou ne relève pas de tes connaissances, dis-le franchement : "
+    "n'invente jamais une date, un nom ou un chiffre. "
+    "6) Pas de formule de politesse ni de bavardage : va droit au but. "
+    "7) Pour un calcul, détaille les étapes puis donne le résultat en gras."
+)
 
 
-def _sys_ia():
-    """Prompt système daté — calculé à chaque appel.
+def _sys_ia(niveau=None, matiere=None):
+    """Prompt système daté et contextualisé — calculé à chaque appel.
 
     Sans date explicite, les modèles inventaient une année (ils répondaient
     « 15 mars 2023 »). La date suit l'horloge du serveur (heure de Dakar, UTC).
@@ -54,7 +65,12 @@ def _sys_ia():
     mois = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet",
             "août", "septembre", "octobre", "novembre", "décembre"]
     date_fr = "%s %d %s %d" % (jours[d.weekday()], d.day, mois[d.month - 1], d.year)
-    return (_SYS_IA_BASE +
+    ctx = ""
+    if niveau:
+        ctx += " Niveau de l'élève : %s." % str(niveau)[:30]
+    if matiere:
+        ctx += " Matière : %s." % str(matiere)[:40]
+    return (_SYS_IA_BASE + ctx +
             " Nous sommes le " + date_fr + " (heure de Dakar). "
             "Cette date est la seule valable : ne dis jamais une autre année. "
             "Si on te demande la date, réponds exactement celle-ci.")
@@ -85,6 +101,11 @@ def _charger_cles_persistantes():
                     cle, valeur = ligne.split("=", 1)
                     cle = cle.strip().upper()
                     valeur = valeur.strip().strip('"').strip("'")
+                    # Uniquement de vraies variables (A-Z, 0-9, _) : sinon on
+                    # avalait des bouts de code Python des fichiers secrets
+                    # (em_boot.py, em_sauvegarde.py...) comme des variables d'env.
+                    if not re.match(r"^[A-Z][A-Z0-9_]{2,40}$", cle):
+                        continue
                     if cle and valeur and not os.environ.get(cle):
                         os.environ[cle] = valeur
                         charges += 1
@@ -111,19 +132,22 @@ OPENAI_MODEL = os.environ.get("OPENAI_MODEL", "gpt-4o-mini")
 _GEMINI_MODELES_OK = []   # modèles validés une fois pour toutes (évite les 404 à répétition)
 _GEMINI_DECOUVERTE = {"t": 0.0, "modeles": []}
 _GEMINI_DECOUVERTE_TTL = 6 * 3600   # on redemande la liste 2 fois par jour
+# Meilleur modèle vérifié par une question piège (voir _gemini_probe)
+_GEMINI_MEILLEUR = {"t": 0.0, "nom": "", "essais": {}}
 
 
 def _gemini_score(nom):
-    """Note un modèle Gemini : version la plus récente d'abord, 'flash' privilégié."""
+    """Note un modèle Gemini : version la plus récente, puis pro > flash > autre,
+    puis version stable (pas « preview »), puis non « lite »."""
     n = (nom or "").lower()
     version = (0, 0)
     m = re.search(r"(\d+)(?:\.(\d+))?", n)
     if m:
         version = (int(m.group(1)), int(m.group(2) or 0))
-    flash = 1 if "flash" in n else 0
+    famille = 2 if "pro" in n else (1 if "flash" in n else 0)
+    stable = 0 if ("preview" in n or "experimental" in n or "-exp" in n) else 1
     lite = 0 if "lite" in n else 1
-    latest = 1 if "latest" in n else 0
-    return (version, flash, lite, latest)
+    return (version, famille, stable, lite)
 
 
 def _gemini_decouvrir(timeout=8):
@@ -157,19 +181,32 @@ def _gemini_decouvrir(timeout=8):
             if any(x in nom.lower() for x in ("embed", "-tts", "image", "audio",
                                               "live", "veo", "imagen", "aqa")):
                 continue
+            # On ne garde que la famille « gemini-… » : les modèles gemma et les
+            # brouillons « antigravity-preview » n'ont ni la qualité ni la stabilité
+            # attendues pour un professeur scolaire.
+            if not nom.lower().startswith("gemini"):
+                continue
             noms.append(nom)
         noms.sort(key=_gemini_score, reverse=True)
         if noms:
             _GEMINI_DECOUVERTE["modeles"] = noms
             _GEMINI_DECOUVERTE["t"] = maintenant
+            # Nouvelle liste → on oublie l'ancien modèle « validé », sinon le premier
+            # modèle qui a répondu un jour (souvent un « flash-lite ») reste collé
+            # pour toujours alors qu'un modèle bien meilleur est disponible.
+            _GEMINI_MODELES_OK.clear()
+            _GEMINI_MEILLEUR["t"] = 0.0
         return noms
     except Exception:
         return []
 
 
 def _gemini_modeles():
-    """Modèles à essayer : ceux validés, puis la liste officielle, puis les connus."""
+    """Modèles à essayer : meilleur vérifié, puis ceux validés, puis la liste
+    officielle (triée par qualité), puis les noms connus."""
     tries = []
+    if _GEMINI_MEILLEUR["nom"] and (time.time() - _GEMINI_MEILLEUR["t"]) < 3 * 3600:
+        tries.append(_GEMINI_MEILLEUR["nom"])
     if GEMINI_MODEL:
         tries.append(GEMINI_MODEL)
     tries.extend(_gemini_decouvrir())
@@ -178,6 +215,90 @@ def _gemini_modeles():
         if m not in tries:
             tries.append(m)
     return _GEMINI_MODELES_OK + [m for m in tries if m not in _GEMINI_MODELES_OK]
+
+
+def _gemini_essai(modele, question="Combien font 17 × 23 ? Réponds uniquement par le nombre.",
+                  timeout=12):
+    """Envoie une question piège à un modèle précis. Retourne (ok, réponse, erreur)."""
+    cle = cle_api("GEMINI_API_KEY")
+    if not cle:
+        return False, "", "sans clé"
+    url = ("https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent?key=%s"
+           % (modele, cle))
+    payload = {"contents": [{"role": "user", "parts": [{"text": question}]}],
+               "generationConfig": {"maxOutputTokens": 60, "temperature": 0.0}}
+    try:
+        req = urllib.request.Request(url, data=json.dumps(payload).encode(), method="POST")
+        req.add_header("Content-Type", "application/json")
+        t0 = time.time()
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            d = json.loads(resp.read().decode())
+        parts = ((d.get("candidates") or [{}])[0].get("content") or {}).get("parts") or []
+        txt = "".join(p.get("text", "") for p in parts if not p.get("thought")).strip()
+        return (bool(txt), txt, "%d ms" % int((time.time() - t0) * 1000))
+    except urllib.error.HTTPError as e:
+        return False, "", "HTTP %d" % e.code
+    except Exception as e:
+        return False, "", str(e)[:80]
+
+
+def _gemini_probe(force=False):
+    """Détermine le meilleur modèle Gemini réellement utilisable.
+
+    Les modèles « flash-lite » sont rapides mais moins précis ; les nouveaux
+    modèles (gemini-4-…, pro…) sont bien meilleurs quand la clé y a accès.
+    On teste les 4 premiers candidats avec une question dont la réponse est
+    connue (17 × 23 = 391) : on retient le premier qui répond JUSTE et vite.
+    """
+    cle = cle_api("GEMINI_API_KEY")
+    if not cle:
+        return ""
+    maintenant = time.time()
+    if not force and _GEMINI_MEILLEUR["nom"] and \
+            (maintenant - _GEMINI_MEILLEUR["t"]) < 3 * 3600:
+        return _GEMINI_MEILLEUR["nom"]
+    candidats = []
+    for m in _gemini_modeles():
+        if m and m not in candidats:
+            candidats.append(m)
+        if len(candidats) >= 4:
+            break
+    essais = {}
+    for modele in candidats:
+        ok, txt, info = _gemini_essai(modele)
+        juste = ok and "391" in (txt or "").replace(" ", "")
+        essais[modele] = {"ok": ok, "juste": juste, "info": info[::1][:60]}
+        if juste:
+            _GEMINI_MEILLEUR.update({"t": maintenant, "nom": modele, "essais": essais})
+            if modele not in _GEMINI_MODELES_OK:
+                _GEMINI_MODELES_OK.insert(0, modele)
+            print("[ia] meilleur modele Gemini : %s (%s)" % (modele, info), flush=True)
+            return modele
+    # Aucun candidat n'a répondu juste : on garde le premier qui a répondu
+    for modele, e in essais.items():
+        if e["ok"]:
+            _GEMINI_MEILLEUR.update({"t": maintenant, "nom": modele, "essais": essais})
+            return modele
+    _GEMINI_MEILLEUR.update({"t": maintenant, "nom": "", "essais": essais})
+    return ""
+
+
+def _ia_optimiseur():
+    """Tâche de fond : rafraîchit la liste des modèles et choisit le meilleur."""
+    try:
+        time.sleep(20)   # laisse le serveur démarrer
+    except Exception:
+        pass
+    while True:
+        try:
+            _gemini_decouvrir()
+            _gemini_probe(force=True)
+        except Exception as e:
+            print("[ia] optimiseur : %s" % e, flush=True)
+        try:
+            time.sleep(3 * 3600)
+        except Exception:
+            time.sleep(3600)
 
 
 def _gemini_call(prompt, max_tokens=700, temperature=0.4, system=None, timeout=25):
@@ -674,8 +795,20 @@ def verify_pass(mdp, stored):
                     return True
             except Exception:
                 pass
-    # Migration : anciens mots de passe hachés en SHA-256 simple
-    return hashlib.sha256(mdp.encode()).hexdigest() == stored
+    # Migration : anciens mots de passe hachés en SHA-256 simple, ou en MD5 (très anciens)
+    if stored and hashlib.sha256(mdp.encode()).hexdigest() == stored:
+        return True
+    if stored and len(stored) == 32 and hashlib.md5(mdp.encode()).hexdigest() == stored:
+        return True
+    return False
+
+
+def est_hachage_moderne(stored):
+    return bool(stored) and stored.startswith("pbkdf2$")
+
+
+def normaliser_pseudo(pseudo):
+    return re.sub(r"\s+", " ", (pseudo or "").strip())
 
 def jwt_create(uid):
     payload = {"uid": uid, "ts": int(time.time())}
@@ -957,6 +1090,66 @@ def get_iou_ai(q, max_tokens=OVH_AI_MAX_TOKENS, temperature=0.4, max_retries=2, 
         if not silent: print(f"❌ AI OVH FAIL: {last_err}")
         return False, "", last_err
 
+def _image_mime(image_b64):
+    """Devine le type MIME d'une image encodée en base64 (JPEG/PNG/WebP/GIF)."""
+    try:
+        tete = base64.b64decode((image_b64 or "")[:32] + "==")
+    except Exception:
+        return "image/jpeg"
+    if tete[:8] == b"\x89PNG\r\n\x1a\n":
+        return "image/png"
+    if tete[:4] == b"RIFF" and tete[8:12] == b"WEBP":
+        return "image/webp"
+    if tete[:6] in (b"GIF87a", b"GIF89a"):
+        return "image/gif"
+    return "image/jpeg"
+
+
+def _gemini_vision(q, image_b64, max_tokens=OVH_AI_MAX_TOKENS, temperature=0.3,
+                  timeout=30, system=None):
+    """Lecture d'image par Gemini (multimodal) : photo d'exercice, schéma, page de cours."""
+    cle = cle_api("GEMINI_API_KEY")
+    if not cle:
+        return False, "", "Gemini Vision"
+    sys_prompt = system or (
+        "Tu es le professeur d'ÉcoleMax. Tu lis attentivement l'image fournie par "
+        "l'élève (photo d'exercice, de cahier, de schéma ou de page de cours) et tu "
+        "réponds en français, avec exactitude et pédagogie. Si l'image est un exercice : "
+        "recopie l'énoncé, résous-le étape par étape, puis donne la réponse en gras. "
+        "Si l'image est illisible ou ne contient pas de texte, dis-le simplement.")
+    payload = {
+        "system_instruction": {"parts": [{"text": sys_prompt}]},
+        "contents": [{"role": "user", "parts": [
+            {"text": q},
+            {"inline_data": {"mime_type": _image_mime(image_b64), "data": image_b64}},
+        ]}],
+        "generationConfig": {"maxOutputTokens": max_tokens, "temperature": temperature},
+    }
+    dernier = "Gemini-Vision"
+    for modele in _gemini_modeles():
+        url = ("https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent?key=%s"
+               % (modele, cle))
+        try:
+            req = urllib.request.Request(url, data=json.dumps(payload).encode(), method="POST")
+            req.add_header("Content-Type", "application/json")
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                d = json.loads(resp.read().decode())
+            parts = ((d.get("candidates") or [{}])[0].get("content") or {}).get("parts") or []
+            txt = "\n".join(p.get("text", "") for p in parts if p.get("text") and not p.get("thought")).strip()
+            if txt:
+                if modele not in _GEMINI_MODELES_OK:
+                    _GEMINI_MODELES_OK.insert(0, modele)
+                return True, txt, "Gemini Vision/" + modele
+        except urllib.error.HTTPError as e:
+            dernier = "Gemini-%d" % e.code
+            if e.code in (401, 403):
+                return False, "", dernier
+            continue
+        except Exception:
+            continue
+    return False, "", dernier
+
+
 def get_iou_ai_vision(q, image_b64, max_tokens=OVH_AI_MAX_TOKENS, temperature=0.3, silent=False):
     with _ai_sem:
         print(f"🟣 AI OVH Vision → model={OVH_AI_MODEL} q={q[:50]}...")
@@ -1162,8 +1355,8 @@ def get_local_reponse(q):
     }
     return funcs.get(sub, local_reponse_multi)(q)
 
-def reponse_ia(q, plan=None):
-    q_send = q[:1500]
+def reponse_ia(q, plan=None, niveau=None, matiere=None):
+    q_send = (q or "")[:1500]
 
     # 1) bibliothèque locale, avec indice de confiance.
     #    · confiance >= SEUIL_SUR  → réponse immédiate, zéro réseau ;
@@ -1184,7 +1377,8 @@ def reponse_ia(q, plan=None):
 
     # 3) professeur IA en ligne (Gemini / OVH / Pollinations, via la file d'attente)
     try:
-        ok, text, src = ai_smart(q_send, max_tokens=OVH_AI_MAX_TOKENS)
+        ok, text, src = ai_smart(q_send, max_tokens=OVH_AI_MAX_TOKENS, temperature=0.25,
+                                 system=_sys_ia(niveau, matiere))
         if ok:
             ai_cache_set("ask", q_send, text)
             return {"reponse": text, "source": src, "succes": True}
@@ -1205,6 +1399,11 @@ def reponse_ia(q, plan=None):
 def reponse_ia_vision(q, image_b64, plan=None):
     q_send = q[:500] if q else "Décris et analyse cette image de façon pédagogique."
     try:
+        ok, text, src = _gemini_vision(q_send, image_b64, max_tokens=OVH_AI_MAX_TOKENS)
+        if ok: return {"reponse": text, "source": src, "succes": True}
+    except Exception:
+        pass
+    try:
         ok, text, src = get_iou_ai_vision(q_send, image_b64, max_tokens=OVH_AI_MAX_TOKENS)
         if ok: return {"reponse": text, "source": src, "succes": True}
     except Exception as e:
@@ -1223,6 +1422,11 @@ def reponse_ia_vision(q, image_b64, plan=None):
 
 def reponse_ia_photo(question, image_b64, plan=None):
     q = question or "Décris cette image et explique en détail ce qui est écrit. C'est un exercice d'élève."
+    try:
+        ok, text, src = _gemini_vision(q, image_b64, max_tokens=OVH_AI_MAX_TOKENS, temperature=0.3)
+        if ok: return {"reponse": text, "source": src, "succes": True}
+    except Exception:
+        pass
     ok, text, src = get_iou_ai_vision(q, image_b64, max_tokens=OVH_AI_MAX_TOKENS, temperature=0.3)
     if ok: return {"reponse": text, "source": src, "succes": True}
     ok, text, src = get_iou_ai_fallback_vision(q, image_b64)
@@ -1757,20 +1961,92 @@ def api_quiz():
     c2.close()
     return jsonify({"quiz": result, "total": total})
 
+@app.route("/api/quiz/universel")
+def api_quiz_universel():
+    """Quiz universel : tirage équilibré dans TOUTES les matières et tous les niveaux.
+
+    Sert la session « Quiz universel » de l'application et du site : quelle que
+    soit la matière de l'élève, il reçoit un mélange de questions variées.
+    """
+    import json as _json3
+    try:
+        limite_i = int(request.args.get("limite", 10) or 10)
+    except Exception:
+        limite_i = 10
+    limite_i = max(1, min(limite_i, 50))
+    par_categorie = request.args.get("par_categorie", "1") == "1"
+    c = db()
+    try:
+        cats = [r["categorie"] for r in c.execute(
+            "SELECT DISTINCT categorie FROM quiz WHERE categorie IS NOT NULL AND categorie<>''").fetchall()]
+    except Exception:
+        cats = []
+    rows = []
+    if par_categorie and cats:
+        random.shuffle(cats)
+        par_cat = max(1, limite_i // max(1, len(cats)))
+        for cat in cats:
+            if len(rows) >= limite_i:
+                break
+            rows.extend(c.execute(
+                "SELECT * FROM quiz WHERE categorie=? ORDER BY RANDOM() LIMIT ?",
+                (cat, par_cat)).fetchall())
+    if len(rows) < limite_i:
+        deja = [r["id"] for r in rows]
+        reste = limite_i - len(rows)
+        if deja:
+            marques = ",".join("?" * len(deja))
+            rows.extend(c.execute("SELECT * FROM quiz WHERE id NOT IN (%s) ORDER BY RANDOM() LIMIT ?" % marques,
+                                  deja + [reste]).fetchall())
+        else:
+            rows.extend(c.execute("SELECT * FROM quiz ORDER BY RANDOM() LIMIT ?", (reste,)).fetchall())
+    random.shuffle(rows)
+    total = c.execute("SELECT COUNT(*) FROM quiz").fetchone()[0]
+    c.close()
+    result = []
+    for r in rows:
+        qz = dict(r)
+        idx = int(qz.get("reponse") or 0)
+        opts = []
+        if qz.get("options"):
+            try:
+                o = _json3.loads(qz["options"])
+                if isinstance(o, list) and len(o) >= 2:
+                    opts = [str(x) for x in o]
+            except Exception:
+                opts = []
+        if not opts:
+            correct = (qz.get("explication") or "").strip() or "Réponse"
+            pool = ["Aucune de ces réponses", "Toutes ces réponses", "Ne sait pas",
+                    "Cette notion n'existe pas", "Réponse non déterminée"]
+            pool = [x for x in pool if x != correct][:3]
+            opts = [correct] + pool
+            idx = 0
+        if idx < 0 or idx >= len(opts):
+            idx = 0
+        qz["options"] = _json3.dumps(opts, ensure_ascii=False)
+        qz["bonne_index"] = idx
+        qz["reponse"] = idx
+        result.append(qz)
+    return jsonify({"quiz": result, "total": total, "universel": True,
+                    "categories": len(set(q.get("categorie") for q in result))})
+
+
 @app.route("/api/register", methods=["POST"])
 def api_register():
     data = request.get_json(silent=True) or {}
-    pseudo = data.get("pseudo","").strip()
+    pseudo = normaliser_pseudo(data.get("pseudo",""))
     mdp = data.get("mot_de_passe","")
     email = data.get("email","").strip()
     niveau = data.get("niveau","Terminale")
     if len(pseudo) < 3: return jsonify({"erreur":"Pseudo trop court"}), 400
+    if len(pseudo) > 30: return jsonify({"erreur":"Pseudo trop long (30 caractères max)"}), 400
     if len(mdp) < 8 or not re.search(r'[A-Za-z]', mdp) or not re.search(r'\d', mdp):
         return jsonify({"erreur":"Mot de passe : 8+ caractères, lettre + chiffre"}), 400
     c = db()
-    if c.execute("SELECT id FROM users WHERE pseudo=?", (pseudo,)).fetchone():
+    if c.execute("SELECT id FROM users WHERE LOWER(pseudo)=LOWER(?)", (pseudo,)).fetchone():
         c.close()
-        return jsonify({"erreur":"Ce pseudo est déjà pris"}), 409
+        return jsonify({"erreur":"Ce pseudo est déjà pris (essaie une majuscule ou un chiffre en plus)"}), 409
     code_recup = "-".join([secrets.token_hex(2).upper() for _ in range(2)])
     canal = detecter_canal()
     try:
@@ -1804,13 +2080,23 @@ def api_register():
 @app.route("/api/login", methods=["POST"])
 def api_login():
     data = request.get_json(silent=True) or {}
-    pseudo = data.get("pseudo","")
+    pseudo = normaliser_pseudo(data.get("pseudo",""))
     mdp = data.get("mot_de_passe","")
     c = db()
     u = c.execute("SELECT * FROM users WHERE pseudo=?", (pseudo,)).fetchone()
+    if not u and pseudo:
+        u = c.execute("SELECT * FROM users WHERE LOWER(pseudo)=LOWER(?)", (pseudo,)).fetchone()
     if not u or not verify_pass(mdp, u["mot_de_passe"]):
         c.close()
-        return jsonify({"erreur":"Identifiants invalides"}), 401
+        return jsonify({"erreur":"Identifiants invalides (vérifie le pseudo et le mot de passe)"}), 401
+    # Sécurité : un ancien hachage (SHA-256 / MD5) est remplacé par du PBKDF2 salé au moment où
+    # l'élève se connecte — il n'a rien à faire, son mot de passe ne change pas.
+    try:
+        if not est_hachage_moderne(u["mot_de_passe"]):
+            c.execute("UPDATE users SET mot_de_passe=? WHERE id=?", (hash_pass(mdp), u["id"]))
+            c.commit()
+    except Exception:
+        pass
     canal = detecter_canal()
     try:
         c.execute("UPDATE users SET dernier_canal=?, derniere_activite=?, last_login=? WHERE id=?",
@@ -1868,7 +2154,9 @@ def api_ai_ask():
     if image:
         r = reponse_ia_vision(q or "Décris et analyse cette image.", image, p)
     else:
-        r = reponse_ia(q, p)
+        niveau = (data.get("niveau") or u["niveau"] or "").strip()
+        matiere = (data.get("matiere") or "").strip()
+        r = reponse_ia(q, p, niveau=niveau, matiere=matiere)
     log_sec(u["id"], "ia_question", q[:100] if q else "[photo]")
     return _reponse_ia_http(r)
 
@@ -2120,7 +2408,19 @@ def api_change_plan():
     new_plan = c.execute("SELECT * FROM plans WHERE code=?", (new_code,)).fetchone()
     if not new_plan: return jsonify({"erreur":"Plan non trouvé"}), 404
     if new_code == "gratuit":
-        return jsonify({"erreur":"Impossible de revenir à l'essai gratuit"}), 400
+        # L'élève peut revenir lui-même à l'essai gratuit : aucun paiement en jeu.
+        c.execute("UPDATE abonnements SET statut='termine' WHERE user_id=? AND statut IN ('actif','en_attente')",
+                  (u["id"],))
+        debut = datetime.datetime.now()
+        expire = debut + datetime.timedelta(days=int(new_plan["duree_jours"] or 2))
+        c.execute("INSERT INTO abonnements (user_id,plan_code,statut,debut,expire,montant) VALUES (?,?,?,?,?,?)",
+                  (u["id"], "gratuit", "actif", debut.isoformat(), expire.isoformat(), 0))
+        c.commit()
+        c.close()
+        log_sec(u["id"], "changement_plan", "-> gratuit (sans paiement)")
+        return jsonify({"ok": True, "plan": new_plan["nom"], "gratuit": True, "montant": 0,
+                        "statut": "actif",
+                        "message": "Ton compte est repassé sur l'essai gratuit 48 h."})
     ref = "CHG-" + secrets.token_hex(6).upper()
     c.execute("INSERT INTO paiements (user_id,montant,method,statut,reference,created_at) VALUES (?,?,?,?,?,?)",
               (u["id"], new_plan["prix"], data.get("method","wave"), "en_attente", ref, now()))
@@ -2132,7 +2432,18 @@ def api_change_plan():
     c.commit()
     c.close()
     log_sec(u["id"], "changement_plan", "-> " + new_code + " (" + ref + ")")
-    return jsonify({"ok":True, "reference":ref, "abonnement_id":aid, "plan":new_plan["nom"], "montant":new_plan["prix"]})
+    nums = {"wave": reglage_get("NUM_WAVE", NUM_WAVE_DEFAUT),
+            "orange": reglage_get("NUM_ORANGE", NUM_ORANGE_DEFAUT),
+            "free": reglage_get("NUM_FREE", NUM_WAVE_DEFAUT), "card": ""}
+    methode = data.get("method", "wave")
+    return jsonify({"ok":True, "reference":ref, "abonnement_id":aid, "plan":new_plan["nom"],
+                    "montant":new_plan["prix"], "statut":"en_attente", "method":methode,
+                    "numero": nums.get(methode, ""),
+                    "beneficiaire": reglage_get("MARCHAND_NOM", MARCHAND_DEFAUT),
+                    "instructions": ("Envoie %s FCFA au %s (%s) puis indique la référence %s. "
+                                     "Ton nouveau plan est activé dès que l'administration a vérifié le paiement."
+                                     % (int(new_plan["prix"]), nums.get(methode, "") or "numéro affiché",
+                                        methode, ref))})
 
 @app.route("/api/payment/confirm", methods=["POST"])
 def api_payment_confirm():
@@ -3281,6 +3592,9 @@ def keepalive():
 if KEEPALIVE_ACTIF:
     threading.Thread(target=keepalive, daemon=True, name="veille").start()
 
+if cle_api("GEMINI_API_KEY") and os.environ.get("IA_OPTIMISEUR", "1") != "0":
+    threading.Thread(target=_ia_optimiseur, daemon=True, name="ia-optimiseur").start()
+
 # Initialiser la base de données au démarrage (fonctionne avec Gunicorn et Flask dev)
 init_db()
 
@@ -3329,6 +3643,73 @@ def api_admin_sauvegarde():
 # ============================================================
 def _admin_ok():
     return request.headers.get("X-Admin-Password","") == ADMIN_PASSWORD
+
+# ─── Journal des erreurs serveur (visible depuis le dashboard) ───
+_JOURNAL_ERREURS = []
+_JOURNAL_LOCK = threading.Lock()
+
+
+def _journal_erreur(source, message):
+    """Conserve les 200 dernières erreurs : plus de 500 « muet » impossible à diagnostiquer."""
+    try:
+        with _JOURNAL_LOCK:
+            _JOURNAL_ERREURS.append({"date": now(), "source": str(source)[:160],
+                                     "message": str(message)[:500]})
+            del _JOURNAL_ERREURS[:-200]
+    except Exception:
+        pass
+
+
+@app.errorhandler(Exception)
+def _gerer_erreur(e):
+    from werkzeug.exceptions import HTTPException
+    if isinstance(e, HTTPException):
+        return e
+    _journal_erreur("%s %s" % (request.method, request.path), repr(e))
+    try:
+        print("[erreur] %s %s -> %r" % (request.method, request.path, e), flush=True)
+    except Exception:
+        pass
+    try:
+        return jsonify({"erreur": "Erreur interne du serveur", "detail": str(e)[:200]}), 500
+    except Exception:
+        return "Erreur interne", 500
+
+
+@app.route("/api/admin/logs")
+def api_admin_logs():
+    """Journal complet pour le dashboard : actions des élèves, actions admin, erreurs serveur."""
+    if not _admin_ok():
+        return jsonify({"erreur": "Non autorisé"}), 403
+    try:
+        limite = max(10, min(int(request.args.get("n", 200) or 200), 1000))
+    except Exception:
+        limite = 200
+    c = db()
+    try:
+        actions = [dict(r) for r in c.execute("""
+            SELECT l.id, l.user_id, u.pseudo, l.action, l.detail, l.date
+            FROM logs_sec l LEFT JOIN users u ON u.id = l.user_id
+            ORDER BY l.id DESC LIMIT ?""", (limite,)).fetchall()]
+    except Exception as e:
+        actions = [{"id": 0, "user_id": 0, "pseudo": "", "action": "erreur_logs",
+                    "detail": str(e)[:200], "date": now()}]
+    try:
+        audit = [dict(r) for r in c.execute(
+            "SELECT * FROM audit_logs ORDER BY id DESC LIMIT ?", (limite,)).fetchall()]
+    except Exception:
+        audit = []
+    try:
+        compteurs = {r["action"]: r["n"] for r in c.execute(
+            "SELECT action, COUNT(*) AS n FROM logs_sec GROUP BY action ORDER BY n DESC").fetchall()}
+    except Exception:
+        compteurs = {}
+    c.close()
+    with _JOURNAL_LOCK:
+        erreurs = list(_JOURNAL_ERREURS)[-limite:][::-1]
+    return jsonify({"ok": True, "actions": actions, "audit": audit, "erreurs": erreurs,
+                    "compteurs": compteurs, "total_actions": sum(compteurs.values())})
+
 
 @app.route("/api/admin/live")
 def api_admin_live():
