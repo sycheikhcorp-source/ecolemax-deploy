@@ -43,5 +43,7 @@ EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
     CMD curl -fsS "http://127.0.0.1:${PORT}/health" || exit 1
 
-# exec = le signal d'arrêt arrive bien à Gunicorn (arrêt propre)
-CMD ["sh", "-c", "exec gunicorn app:app --workers ${WEB_CONCURRENCY} --threads ${WEB_THREADS} --worker-class gthread --bind 0.0.0.0:${PORT} --timeout 120 --graceful-timeout 30 --keep-alive 75 --max-requests 800 --max-requests-jitter 100 --log-file - --error-logfile -"]
+# start.sh choisit la base (/data si un disque persistant est monté, sinon
+# celle de l'image) puis lance Gunicorn. exec = arrêt propre.
+RUN chmod +x /app/start.sh
+CMD ["sh", "/app/start.sh"]
