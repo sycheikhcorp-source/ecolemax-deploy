@@ -15,6 +15,7 @@ results, reglages.
 """
 
 import base64
+import hashlib
 import json
 import os
 import sqlite3
@@ -37,8 +38,31 @@ TABLES = [
     ("reglages", "cle"),
 ]
 
-FICHIER = os.environ.get("SAUV_FICHIER", "sauvegarde/etat.json")
-BRANCHE = os.environ.get("GITHUB_BRANCH", "main")
+# Les sauvegardes vivent sur une branche DÉDIÉE (jamais main) : ainsi les
+# commits de sauvegarde ne déclenchent pas de redéploiement Render et les
+# données des élèves ne sont plus dans l'arbre de main.
+FICHIER = os.environ.get("SAUV_FICHIER", "sauvegarde/donnees.enc")
+FICHIER_LEGACY = "sauvegarde/etat.json"
+BRANCHE = os.environ.get("GITHUB_BRANCHE_SAUV", "sauvegardes")
+BRANCHE_MAIN = os.environ.get("GITHUB_BRANCH", "main")
+
+
+def _cle():
+    """Clé de chiffrement des sauvegardes (jamais dans le dépôt)."""
+    secret = (os.environ.get("SAUV_CLE") or os.environ.get("JWT_SECRET")
+              or "ecolemax-sauvegarde-v1")
+    return base64.urlsafe_b64encode(
+        hashlib.sha256(("ecolemax:sauvegarde:" + secret).encode()).digest())
+
+
+def chiffrer(texte):
+    from cryptography.fernet import Fernet
+    return Fernet(_cle()).encrypt(texte.encode("utf-8")).decode("ascii")
+
+
+def dechiffrer(texte):
+    from cryptography.fernet import Fernet
+    return Fernet(_cle()).decrypt(texte.encode("ascii")).decode("utf-8")
 
 
 def jeton_fichier():
@@ -63,6 +87,37 @@ def _entetes(token):
         "User-Agent": "EcoleMax-Backup",
         "Content-Type": "application/json",
     }
+
+
+def _sha_branche(repo, token, branche):
+    url = "https://api.github.com/repos/%s/git/ref/heads/%s" % (repo, branche)
+    req = urllib.request.Request(url, headers=_entetes(token))
+    with urllib.request.urlopen(req, timeout=15) as r:
+        return json.loads(r.read().decode())["object"]["sha"]
+
+
+def _assurer_branche(repo, token, branche):
+    """Crée la branche de sauvegarde à partir de main si elle n'existe pas."""
+    try:
+        _sha_branche(repo, token, branche)
+        return True
+    except urllib.error.HTTPError as e:
+        if e.code != 404:
+            return False
+    except Exception:
+        return False
+    try:
+        sha = _sha_branche(repo, token, BRANCHE_MAIN)
+        corps = {"ref": "refs/heads/" + branche, "sha": sha}
+        req = urllib.request.Request(
+            "https://api.github.com/repos/%s/git/refs" % repo,
+            data=json.dumps(corps).encode(), method="POST",
+            headers=_entetes(token))
+        with urllib.request.urlopen(req, timeout=20) as r:
+            r.read()
+        return True
+    except Exception:
+        return False
 
 
 def _tables_presentes(c):
@@ -100,8 +155,14 @@ def pousser(db_path, repo, token, message=None):
         return False, "pas de jeton GitHub"
     etat = exporter(db_path)
     contenu = json.dumps(etat, ensure_ascii=False, separators=(",", ":"))
+    try:
+        contenu = chiffrer(contenu)
+    except Exception as e:
+        return False, "chiffrement %s" % type(e).__name__
     brut = base64.b64encode(contenu.encode("utf-8")).decode("ascii")
     url = _api(repo, token, FICHIER)
+    if not _assurer_branche(repo, token, BRANCHE):
+        return False, "branche de sauvegarde indisponible"
     sha = None
     try:
         req = urllib.request.Request(url + "?ref=" + BRANCHE)
@@ -127,7 +188,7 @@ def pousser(db_path, repo, token, message=None):
             headers=_entetes(token))
         with urllib.request.urlopen(req, timeout=25) as r:
             json.loads(r.read().decode())
-        return True, "%d Ko" % (len(contenu) // 1024)
+        return True, "%d Ko (chiffre, branche %s)" % (len(contenu) // 1024, BRANCHE)
     except urllib.error.HTTPError as e:
         try:
             detail = e.read().decode()[:200]
@@ -139,7 +200,8 @@ def pousser(db_path, repo, token, message=None):
 
 
 def _lire_github(repo, token):
-    """Lit le fichier d'état depuis GitHub (API si jeton, sinon brut public)."""
+    """Lit la dernière sauvegarde (chiffrée sur la branche de sauvegarde,
+    ou ancien etat.json en clair sur main pour la compatibilité)."""
     if token:
         try:
             req = urllib.request.Request(_api(repo, token, FICHIER) + "?ref=" + BRANCHE)
@@ -147,7 +209,8 @@ def _lire_github(repo, token):
             req.add_header("User-Agent", "EcoleMax-Backup")
             with urllib.request.urlopen(req, timeout=15) as r:
                 d = json.loads(r.read().decode())
-            return json.loads(base64.b64decode(d["content"]).decode("utf-8"))
+            texte = base64.b64decode(d["content"]).decode("utf-8")
+            return json.loads(dechiffrer(texte))
         except Exception:
             pass
     try:
@@ -155,9 +218,21 @@ def _lire_github(repo, token):
         req = urllib.request.Request(url)
         req.add_header("User-Agent", "EcoleMax-Backup")
         with urllib.request.urlopen(req, timeout=15) as r:
-            return json.loads(r.read().decode("utf-8"))
+            return json.loads(dechiffrer(r.read().decode("utf-8")))
     except Exception:
-        return None
+        pass
+    # Ancienne sauvegarde en clair (avant migration) : lue une seule fois.
+    try:
+        if token:
+            req = urllib.request.Request(_api(repo, token, FICHIER_LEGACY) + "?ref=" + BRANCHE_MAIN)
+            req.add_header("Authorization", "token %s" % token)
+            req.add_header("User-Agent", "EcoleMax-Backup")
+            with urllib.request.urlopen(req, timeout=15) as r:
+                d = json.loads(r.read().decode())
+            return json.loads(base64.b64decode(d["content"]).decode("utf-8"))
+    except Exception:
+        pass
+    return None
 
 
 def restaurer(db_path, repo, token=""):

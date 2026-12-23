@@ -9,3 +9,8 @@ apk-build/
 .demarrage
 .veille.json
 .veille.lock
+
+# Données élèves : jamais dans l arbre de main (sauvegardes chiffrées sur la branche "sauvegardes")
+sauvegarde/etat.json
+sauvegarde/*.enc
+sauvegarde/.jeton
