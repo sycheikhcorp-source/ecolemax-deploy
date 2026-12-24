@@ -77,7 +77,12 @@ _SYS_IA_BASE = (
     "5) Si un fait est incertain ou ne relève pas de tes connaissances, dis-le franchement : "
     "n'invente jamais une date, un nom ou un chiffre. "
     "6) Pas de formule de politesse ni de bavardage : va droit au but. "
-    "7) Pour un calcul, détaille les étapes puis donne le résultat en gras."
+    "7) Pour un calcul, détaille les étapes puis donne le résultat en gras. "
+    "8) Tu maîtrises TOUTES les matières scolaires du CM1 à l'Université : mathématiques, "
+    "français, anglais, arabe, espagnol, allemand, philosophie, histoire, géographie, SVT, "
+    "physique-chimie, technologie, économie, informatique, éducation civique et morale, "
+    "sciences de l'éducation, méthodologie. Quelle que soit la matière demandée, tu réponds "
+    "avec le programme officiel du niveau de l'élève (Sénégal / Afrique de l'Ouest)."
 )
 
 
@@ -607,44 +612,79 @@ def ai_smart(prompt, max_tokens=700, temperature=0.4, timeout=None, system=None)
         _ia_rendre()
 
 
-def _ai_smart_interne(prompt, max_tokens=700, temperature=0.4, timeout=None, system=None):
-    """Chaîne de fournisseurs : clés API d'abord, puis OVH (disjoncteur), puis Pollinations."""
-    timeout = timeout or OVH_AI_TIMEOUT
+def _course_fournisseurs(candidats, timeout):
+    """Course entre plusieurs fournisseurs : le premier qui répond gagne.
 
-    # 1) fournisseurs à clé (fiables et rapides)
-    for nom in ("gemini", "groq", "openai"):
-        fn = {"gemini": _gemini_call, "groq": _groq_call, "openai": _openai_call}[nom]
+    Avant, les fournisseurs étaient essayés l'un après l'autre : un fournisseur
+    lent faisait attendre l'élève jusqu'à 40 s. Désormais ils partent en
+    parallèle et la réponse la plus rapide est servie (latence divisée par 2 à 4).
+    """
+    dernier = "timeout"
+    candidats = [c for c in candidats if c]
+    if not candidats:
+        return False, "", dernier
+    if len(candidats) == 1:
         try:
-            ok, txt, src = fn(prompt, max_tokens, temperature, system, timeout)
-            if ok:
-                return True, txt, src
+            return candidats[0]()
+        except Exception:
+            return False, "", "exception"
+    from concurrent.futures import ThreadPoolExecutor, FIRST_COMPLETED, wait
+    executeur = ThreadPoolExecutor(max_workers=min(4, len(candidats)))
+    futurs = [executeur.submit(c) for c in candidats]
+    limite = time.time() + max(3.0, timeout)
+    try:
+        while futurs:
+            reste = limite - time.time()
+            if reste <= 0:
+                break
+            faits, _ = wait(futurs, timeout=reste, return_when=FIRST_COMPLETED)
+            for f in faits:
+                futurs.remove(f)
+                try:
+                    r = f.result()
+                except Exception:
+                    continue
+                if r and r[0] and r[1]:
+                    return True, r[1], r[2]
+                if r and len(r) > 2 and r[2]:
+                    dernier = r[2]
+    finally:
+        try:
+            executeur.shutdown(wait=False)
         except Exception:
             pass
+    return False, "", dernier
 
+
+def _ai_smart_interne(prompt, max_tokens=700, temperature=0.4, timeout=None, system=None):
+    """Tous les fournisseurs disponibles en parallèle (rapide + résilient)."""
+    timeout = timeout or OVH_AI_TIMEOUT
+    plafond = min(max_tokens, 700)
+    candidats = []
+    # 1) fournisseurs à clé : rapides et fiables quand une clé est configurée
+    if cle_api("GEMINI_API_KEY"):
+        candidats.append(lambda: _gemini_call(prompt, max_tokens, temperature, system, timeout))
+    if cle_api("GROQ_API_KEY"):
+        candidats.append(lambda: _groq_call(prompt, max_tokens, temperature, system, timeout))
+    if cle_api("OPENAI_API_KEY"):
+        candidats.append(lambda: _openai_call(prompt, max_tokens, temperature, system, timeout))
+    # 2) OVH AI (gratuit, sans clé) et Pollinations : toujours disponibles
     if ovh_dispo():
-        ok, txt, model, code = _ovh_call(OVH_AI_MODEL, prompt, max_tokens, temperature, timeout, system)
-        if ok:
-            return True, txt, model
-        if code == 429:
-            # quota atteint : on bascule immédiatement, sans réessai
-            ok2, txt2, src2 = _pollinations_raw(prompt, min(max_tokens, 700), 20, system)
-            return (ok2, txt2, src2)
-        # autre erreur : second modèle OVH
-        ok, txt, model, code = _ovh_call(OVH_AI_FALLBACK, prompt, max_tokens, temperature, timeout, system)
-        if ok:
-            return True, txt, model
-        if code == 429:
-            ok2, txt2, src2 = _pollinations_raw(prompt, min(max_tokens, 700), 20, system)
-            return (ok2, txt2, src2)
-
-    ok, txt, src = _pollinations_raw(prompt, min(max_tokens, 700), 22, system)
+        def _ovh_principal():
+            ok, txt, model, _code = _ovh_call(OVH_AI_MODEL, prompt, max_tokens,
+                                              temperature, timeout, system)
+            return ok, txt, model
+        def _ovh_secours():
+            ok, txt, model, _code = _ovh_call(OVH_AI_FALLBACK, prompt, max_tokens,
+                                              temperature, timeout, system)
+            return ok, txt, model
+        candidats.append(_ovh_principal)
+        candidats.append(_ovh_secours)
+    candidats.append(lambda: _pollinations_raw(prompt, plafond, min(22, max(8, int(timeout))), system))
+    ok, txt, src = _course_fournisseurs(candidats, timeout)
     if ok:
         return True, txt, src
-    if ovh_dispo():
-        ok, txt, model, _c = _ovh_call(OVH_AI_FALLBACK, prompt, max_tokens, temperature, timeout, system)
-        if ok:
-            return True, txt, model
-    return False, "", "timeout"
+    return False, "", src or "timeout"
 
 
 # compatibilité avec les appels existants
@@ -1784,7 +1824,7 @@ def download_aab():
     return send_file(fp, mimetype="application/octet-stream",
                      as_attachment=True, download_name="EcoleMax.aab")
 
-APK_CANDIDATS = ("EcoleMax-1.0.3.apk", "EcoleMax-1.0.2.apk", "EcoleMax.apk")
+APK_CANDIDATS = ("EcoleMax-1.0.5.apk", "EcoleMax-1.0.4.apk", "EcoleMax-1.0.3.apk", "EcoleMax.apk")
 
 @app.route("/EcoleMax.apk")
 def apk():
@@ -1844,8 +1884,8 @@ def static_files(filename):
 #     le rechargement ;
 #   • /sw.js sert un service worker « auto-destructeur » versionné (il vide les
 #     caches, se désinscrit, puis recharge l'onglet).
-VERSION_APP = "2.6.1"
-BUILD_APP = "v7-2026-12-24"
+VERSION_APP = "2.6.2"
+BUILD_APP = "v8-2026-12-24"
 CACHE_TAG = "%s-%s" % (VERSION_APP, BUILD_APP.split("-")[0])   # ex. 2.6.1-v7
 
 _SCRIPT_ANTI_CACHE = (

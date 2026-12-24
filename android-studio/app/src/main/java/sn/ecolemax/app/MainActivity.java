@@ -28,7 +28,7 @@ public class MainActivity extends Activity {
     // Adresse du serveur ÉcoleMax. Remplie par build_apk.sh au moment de la
     // compilation (elle doit rester identique à window.__ECOLEMAX_API__ dans
     // assets/www/index.html).
-    private static final String API_BASE = "https://ecolemax-sycheikhcorp.koyeb.app";
+    private static final String API_BASE = "https://ecolemax.onrender.com";
 
     private WebView web;
     private FrameLayout racine;

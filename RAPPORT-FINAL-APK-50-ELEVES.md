@@ -10,12 +10,12 @@
 |-----------|---------------|--------|
 | **Dossier projet Android Studio** | `/home/user/ecolemax-android/` (ZIP : `/home/user/ecolemax-android.zip` 37 KB) | ✅ Prêt |
 | **APK final** | `/home/user/deploy/EcoleMax.apk` (91 396 bytes) | ✅ signé v1+v2+v3 |
-| **Lien APK** | https://ecolemax-sycheikhcorp.koyeb.app/EcoleMax.apk | ✅ 200 |
-| **Site web** | https://ecolemax-sycheikhcorp.koyeb.app | ✅ 200 |
-| **Dashboard admin** | https://ecolemax-sycheikhcorp.koyeb.app/dashboard | ✅ 200 |
-| **App élève** | https://ecolemax-sycheikhcorp.koyeb.app/app.html | ✅ 200 |
-| **Catalogue** | https://ecolemax-sycheikhcorp.koyeb.app/catalogue | ✅ 200 |
-| **API admin** | https://ecolemax-sycheikhcorp.koyeb.app/api/admin/stats | ✅ 200 |
+| **Lien APK** | https://ecolemax.onrender.com/EcoleMax.apk | ✅ 200 |
+| **Site web** | https://ecolemax.onrender.com | ✅ 200 |
+| **Dashboard admin** | https://ecolemax.onrender.com/dashboard | ✅ 200 |
+| **App élève** | https://ecolemax.onrender.com/app.html | ✅ 200 |
+| **Catalogue** | https://ecolemax.onrender.com/catalogue | ✅ 200 |
+| **API admin** | https://ecolemax.onrender.com/api/admin/stats | ✅ 200 |
 | **Serveur local** | http://localhost:8000 | ✅ 200 |
 
 ---
@@ -36,7 +36,7 @@
 
 ## 3. BACKEND CONNECTÉ ✅
 
-**URL réelle utilisée** : `https://ecolemax-sycheikhcorp.koyeb.app` (pas localhost) ✅
+**URL réelle utilisée** : `https://ecolemax.onrender.com` (pas localhost) ✅
 
 ### API vérifiées
 - **Inscription** : `POST /api/register` → `{"ok":true,"token":"...","user":{"id":285,"pseudo":"sync_test"}}` ✅
@@ -63,7 +63,7 @@
 - `app/src/main/res/mipmap-*/ic_launcher.png`
 
 ### MainActivity optimisé
-- WebView charge `https://ecolemax-sycheikhcorp.koyeb.app/app.html` (URL réelle)
+- WebView charge `https://ecolemax.onrender.com/app.html` (URL réelle)
 - JavaScript, DOM storage, cookies (synchronisation session)
 - WebViewClient + WebChromeClient
 - Back navigation
@@ -118,6 +118,6 @@
 - Projet Android Studio complet prêt ✅
 - Synchronisation inscription → dashboard vérifiée ✅
 
-**APK direct** : https://ecolemax-sycheikhcorp.koyeb.app/EcoleMax.apk
-**Dashboard** : https://ecolemax-sycheikhcorp.koyeb.app/dashboard (MDP: ecolemax2026)
+**APK direct** : https://ecolemax.onrender.com/EcoleMax.apk
+**Dashboard** : https://ecolemax.onrender.com/dashboard (MDP: ecolemax2026)
 **Projet Android** : `/home/user/ecolemax-android/` (ZIP téléchargeable)

@@ -2,7 +2,7 @@
 """ÉcoleMax — vérification complète APRÈS déploiement (site en ligne).
 
 Usage :
-    python3 tests/verifier_live.py                      # https://ecolemax-sycheikhcorp.koyeb.app
+    python3 tests/verifier_live.py                      # https://ecolemax.onrender.com
     python3 tests/verifier_live.py http://127.0.0.1:8000
 
 Contrôles :
@@ -21,7 +21,7 @@ import time
 import urllib.error
 import urllib.request
 
-BASE = (sys.argv[1] if len(sys.argv) > 1 else "https://ecolemax-sycheikhcorp.koyeb.app").rstrip("/")
+BASE = (sys.argv[1] if len(sys.argv) > 1 else "https://ecolemax.onrender.com").rstrip("/")
 ADMIN = {"X-Admin-Password": "ecolemax2026"}
 RES = []   # (nom, ok, détail)
 

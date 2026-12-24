@@ -36,7 +36,7 @@ Sans API en ligne, l'app installée depuis le Play Store ne pourra pas répondre
    - **Build Command** : `pip install -r requirements.txt`
    - **Start Command** : `python serveur.py`
    - **Port** : le serveur doit écouter sur `0.0.0.0` et lire `$PORT`
-4. Koyeb donne une URL du type `https://ecolemax-sycheikhcorp.koyeb.app`.
+4. Koyeb donne une URL du type `https://ecolemax.onrender.com`.
 5. **Important** : ajouter dans `backend/requirements.txt` (à créer) :
    ```
    requests
@@ -60,7 +60,7 @@ Sans API en ligne, l'app installée depuis le Play Store ne pourra pas répondre
 Dans `app-expo/api.js`, ligne 11 :
 
 ```js
-const URL_PRODUCTION = 'https://ecolemax-sycheikhcorp.koyeb.app'; // ← votre URL Koyeb
+const URL_PRODUCTION = 'https://ecolemax.onrender.com'; // ← votre URL Koyeb
 ```
 
 C'est tout : l'app utilisera cette adresse partout (Android, iOS, web).

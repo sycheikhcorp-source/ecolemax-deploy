@@ -48,7 +48,7 @@ if [ ! -f "$APK" ]; then
 fi
 
 echo "[3/3] Copie vers la racine du dépôt"
-cp "$APK" "$ICI/../EcoleMax-1.0.4.apk"
+cp "$APK" "$ICI/../EcoleMax-1.0.5.apk"
 cp "$APK" "$ICI/../EcoleMax.apk"
-ls -la "$ICI/../EcoleMax-1.0.4.apk" "$ICI/../EcoleMax.apk"
+ls -la "$ICI/../EcoleMax-1.0.5.apk" "$ICI/../EcoleMax.apk"
 echo "TERMINE."

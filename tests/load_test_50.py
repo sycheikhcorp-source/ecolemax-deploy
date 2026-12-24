@@ -16,7 +16,7 @@ Mesure : taux réussite, temps moyen, P95/P99, erreurs HTTP.
 """
 import json, time, random, urllib.request, urllib.error, concurrent.futures, statistics, sys
 
-BASE = "https://ecolemax-sycheikhcorp.koyeb.app"
+BASE = "https://ecolemax.onrender.com"
 N = 50
 
 def req(method, url, data=None, token=None, timeout=60):

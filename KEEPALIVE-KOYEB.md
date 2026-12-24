@@ -22,4 +22,4 @@ Vérification : onglet **Actions** du dépôt → « Keep-alive EcoleMax ».
 
 ## Option C — un moniteur externe gratuit
 UptimeRobot / cron-job.org / Healthchecks.io : créer un monitor HTTP sur
-`https://ecolemax-sycheikhcorp.koyeb.app/health` toutes les 5 minutes.
+`https://ecolemax.onrender.com/health` toutes les 5 minutes.

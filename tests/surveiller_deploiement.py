@@ -10,7 +10,7 @@ import sys
 import time
 import urllib.request
 
-BASE = "https://ecolemax-sycheikhcorp.koyeb.app"
+BASE = "https://ecolemax.onrender.com"
 GH = os.environ.get("GITHUB_TOKEN", "")
 PAS = int(sys.argv[1]) if len(sys.argv) > 1 else 30
 DEBUT = time.time()

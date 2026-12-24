@@ -11,13 +11,13 @@ puis **C. commandes de secours Gradle**, et **D. le point de vigilance paiements
 
 | Élément | Valeur / chemin |
 |---|---|
-| **AAB 1.0.3** (à importer dans Play) | `EcoleMax.aab` · 136 778 o · sha256 `9dcf5adfde79b3d4…` · aussi `projet/telechargements/EcoleMax-1.0.3.aab` et en ligne `https://ecolemax-sycheikhcorp.koyeb.app/EcoleMax.aab` |
+| **AAB 1.0.3** (à importer dans Play) | `EcoleMax.aab` · 136 778 o · sha256 `9dcf5adfde79b3d4…` · aussi `projet/telechargements/EcoleMax-1.0.3.aab` et en ligne `https://ecolemax.onrender.com/EcoleMax.aab` |
 | **APK 1.0.3** (tests directs) | `EcoleMax.apk` · 145 753 o · sha256 `4f82542d7924066b…` · vc **4** / 1.0.3 / minSdk **23** / targetSdk **36** · v1+v2+v3 |
 | **Projet Android Studio** | `projet/telechargements/EcoleMax-AndroidStudio-1.0.3.zip` (dossier `EcoleMaxAndroid/`, Gradle 8.14.3, AGP 8.13.2, buildTools 36.0.0) |
 | **Package** | `sn.ecolemax.app` · label `ÉcoleMax` |
 | **Permissions** | `INTERNET` + `ACCESS_NETWORK_STATE` uniquement (pas de GPS, contacts, micro, caméra) |
-| **Politique de confidentialité (URL Play)** | `https://ecolemax-sycheikhcorp.koyeb.app/confidentialite` |
-| **Suppression de compte (URL Play)** | `https://ecolemax-sycheikhcorp.koyeb.app/supprimer-compte` — **et dans l'app** : Profil ▸ 🗑️ Supprimer mon compte (v1.0.3) |
+| **Politique de confidentialité (URL Play)** | `https://ecolemax.onrender.com/confidentialite` |
+| **Suppression de compte (URL Play)** | `https://ecolemax.onrender.com/supprimer-compte` — **et dans l'app** : Profil ▸ 🗑️ Supprimer mon compte (v1.0.3) |
 | **Icône 512×512** | `play-store/icone-512.png` |
 | **Bannière 1024×500** | `play-store/banniere-1024x500.png` |
 | **Captures téléphone (1080×1920)** | `play-store/captures/01-accueil.png`, `02-exercices.png`, `03-quiz.png`, `04-site-web.png` |
@@ -143,8 +143,8 @@ Accueil ▸ **Créer une application** :
 | **Catégorie de l'application** | **Éducation** |
 | **Balises** (5 max) | `Éducation`, `Apprentissage`, `Exercices`, `Quiz`, `École` |
 | **E-mail** | `sycheikhcorp@gmail.com` |
-| **Site Web** | `https://ecolemax-sycheikhcorp.koyeb.app` |
-| **Politique de confidentialité** | `https://ecolemax-sycheikhcorp.koyeb.app/confidentialite` |
+| **Site Web** | `https://ecolemax.onrender.com` |
+| **Politique de confidentialité** | `https://ecolemax.onrender.com/confidentialite` |
 
 **Description complète** (à copier-coller tel quel, ~2 400 car. sur 4 000 autorisés) :
 ```
@@ -250,10 +250,10 @@ Réponses au questionnaire :
 > Le texte du store (§ B.2) et l'app restent utilisables par tous ; on ajoutera le primaire plus tard si tu veux.
 
 ### B.4 Politique de confidentialité
-Déjà en ligne : **`https://ecolemax-sycheikhcorp.koyeb.app/confidentialite`** (vérifiée HTTP 200 le 24/12).
+Déjà en ligne : **`https://ecolemax.onrender.com/confidentialite`** (vérifiée HTTP 200 le 24/12).
 Elle couvre : données collectées (pseudo, e-mail, niveau, mot de passe chiffré PBKDF2, résultats, questions IA),
 aucune vente, aucune pub, aucune donnée sensible, suppression de compte, contact SYCHEIKHCORP.
-**Page de suppression de compte** : **`https://ecolemax-sycheikhcorp.koyeb.app/supprimer-compte`** (nouvelle page dédiée
+**Page de suppression de compte** : **`https://ecolemax.onrender.com/supprimer-compte`** (nouvelle page dédiée
 créée aujourd'hui : étapes dans l'app, suppression immédiate, demande par e-mail sous 7 jours, tableau de ce qui est effacé).
 À donner dans le formulaire Data Safety (§ B.5) **et** dans « Contenu de l'application » si Google la demande.
 
@@ -273,7 +273,7 @@ créée aujourd'hui : étapes dans l'app, suppression immédiate, demande par e-
 3. **Pratiques de sécurité** :
    - « Les données sont-elles chiffrées en transit ? » → **Oui** (HTTPS/TLS).
    - « Fournissez-vous un moyen pour les utilisateurs de demander la suppression de leurs données ? » → **Oui** →
-     URL : **`https://ecolemax-sycheikhcorp.koyeb.app/supprimer-compte`**.
+     URL : **`https://ecolemax.onrender.com/supprimer-compte`**.
    - « L'application respecte-t-elle les règles du programme Familles ? » → **Non** (ou champ absent car public 13+).
 4. **Vérifier** puis **Enregistrer**.
 
@@ -311,7 +311,7 @@ Google impose un **test fermé de 14 jours avec 12 testeurs** avant l'accès à 
 5. **Notes de version** (fr-FR, 500 car. max) :
 ```
 • Suppression du compte directement dans l'application (Profil ▸ Supprimer mon compte), conformément aux règles Google Play
-• Page publique de suppression : ecolemax-sycheikhcorp.koyeb.app/supprimer-compte
+• Page publique de suppression : ecolemax.onrender.com/supprimer-compte
 • Compatible Android 6 à Android 16 (optimisations Android 15/16, affichage bord à bord)
 • Professeur IA, scanner d'exercices, correcteur de texte, quiz et 75 000 exercices
 • Corrections de stabilité et de performance
@@ -402,7 +402,7 @@ Astuce lecture d'erreur : dans `--stacktrace`, la vraie cause est la 1re ligne *
 
 ### C.6 Si rien ne marche
 Tu peux importer tel quel l'AAB déjà vérifié : `projet/telechargements/EcoleMax-1.0.3.aab`
-(ou `https://ecolemax-sycheikhcorp.koyeb.app/EcoleMax.aab`). Il est signé avec la clé du projet `ecolemax.keystore` :
+(ou `https://ecolemax.onrender.com/EcoleMax.aab`). Il est signé avec la clé du projet `ecolemax.keystore` :
 dans ce cas, c'est **elle** ta clé d'upload (Play l'accepte) — donc si tu fais ça, **ne partage plus jamais `ecolemax.keystore`**
 et crée la clé `upload-play.jks` (§ A.2) dès que ton build local fonctionne, pour les versions suivantes
 (la Play Console propose « Mettre à jour la clé d'upload » sans changer l'app).
@@ -419,7 +419,7 @@ Trois options, dans l'ordre de rapidité :
 
 | Option | Ce que ça donne | Effort | Risque de refus |
 |---|---|---|---|
-| **A. Version « Play » sans encaissement** (recommandé pour la 1re publication) | Dans l'app publiée sur Play : onglet Abonnement = « Abonnement géré sur ecolemax-sycheikhcorp.koyeb.app » (aucun numéro marchand, aucune demande de paiement dans l'app). Les élèves gardent l'essai gratuit 24 h, l'IA, exercices, quiz. L'encaissement reste sur le site web / en direct. | ~15 min (je prépare le build si tu dis oui) | Faible |
+| **A. Version « Play » sans encaissement** (recommandé pour la 1re publication) | Dans l'app publiée sur Play : onglet Abonnement = « Abonnement géré sur ecolemax.onrender.com » (aucun numéro marchand, aucune demande de paiement dans l'app). Les élèves gardent l'essai gratuit 24 h, l'IA, exercices, quiz. L'encaissement reste sur le site web / en direct. | ~15 min (je prépare le build si tu dis oui) | Faible |
 | **B. Google Play Billing** | Abonnements payés via Play (CB/Google Play), vérification serveur, revenus partagés 15–30 % avec Google, pays éligibles | Plusieurs jours de dev | Nul |
 | **C. Soumettre tel quel** | Formulaire « achat de biens numériques : Oui » + paiement hors Play visible dans l'app | 0 | **Élevé** (refus probable « Payments policy ») |
 
@@ -442,7 +442,7 @@ l'AAB 1.0.4 correspondant.
 5. Créer l'app (§ B.1) → Fiche principale : textes + icône + bannière + 4 captures (§ B.2).
 6. Accès à l'application : identifiants `demo-googleplay` / `DemoPlay2026` (§ B.3.1).
 7. Annonces : Non (§ B.3.2) · Classification du contenu : tous publics (§ B.3.3) · Public cible : 13-17 + 18+ (§ B.3.4).
-8. Politique de confidentialité : `https://ecolemax-sycheikhcorp.koyeb.app/confidentialite` · suppression : `https://ecolemax-sycheikhcorp.koyeb.app/supprimer-compte` (§ B.4).
+8. Politique de confidentialité : `https://ecolemax.onrender.com/confidentialite` · suppression : `https://ecolemax.onrender.com/supprimer-compte` (§ B.4).
 9. Sécurité des données : les 5 lignes du tableau § B.5, chiffrement Oui, suppression Oui + URL.
 10. Production ▸ Créer une version ▸ Play App Signing (laisser Google gérer) ▸ importer `app-release.aab` ▸ notes ▸ pays ▸ déployer (§ B.7).
     *(Compte personnel créé après le 13/11/2023 : d'abord test fermé 12 testeurs × 14 jours.)*

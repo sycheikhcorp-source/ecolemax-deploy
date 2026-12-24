@@ -9,7 +9,7 @@ les compteurs qui bougent et la latence du serveur, et écrit un journal CSV.
 Usage :
     python3 tests/suivi_inscriptions.py                      # 3 s, jusqu'à Ctrl+C
     python3 tests/suivi_inscriptions.py --intervalle 2 --duree 600 --csv suivi.csv
-    python3 tests/suivi_inscriptions.py --url https://ecolemax-sycheikhcorp.koyeb.app --admin ecolemax2026
+    python3 tests/suivi_inscriptions.py --url https://ecolemax.onrender.com --admin ecolemax2026
 """
 import argparse
 import csv
@@ -36,7 +36,7 @@ def appel(url, admin, timeout=30):
 
 def principal():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--url", default="https://ecolemax-sycheikhcorp.koyeb.app")
+    ap.add_argument("--url", default="https://ecolemax.onrender.com")
     ap.add_argument("--admin", default="ecolemax2026")
     ap.add_argument("--intervalle", type=float, default=3.0)
     ap.add_argument("--duree", type=int, default=0, help="secondes (0 = jusqu'à Ctrl+C)")

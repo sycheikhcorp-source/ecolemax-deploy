@@ -1,8 +1,8 @@
 <!DOCTYPE html>
 <html lang="fr" data-theme="clair">
 <head>
-<link rel="icon" type="image/png" href="icon-192.png">
-<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" type="image/png" href="/static/icone-ecolemax.png">
+<link rel="apple-touch-icon" href="/static/icone-ecolemax.png">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>ÉcoleMax — Espace Élève</title>
@@ -96,13 +96,16 @@ input,textarea,select{font-family:inherit}
 .chat-header{background:var(--grad);color:#fff;padding:16px;border-radius:var(--radius) var(--radius) 0 0;text-align:center}
 .chat-header h3{font-size:16px;font-weight:700}
 .chat-header p{font-size:12px;opacity:.9;margin-top:2px}
-.chat-messages{background:var(--card);border:1px solid var(--line);border-top:none;border-radius:0 0 var(--radius) var(--radius);padding:16px;min-height:300px;max-height:50vh;overflow-y:auto;margin-bottom:12px}
+.chat-messages{background:var(--card);border:1px solid var(--line);border-top:none;border-radius:0 0 var(--radius) var(--radius);padding:16px;min-height:380px;max-height:68vh;overflow-y:auto;margin-bottom:12px}
 .msg{margin-bottom:12px;padding:10px 14px;border-radius:14px;font-size:14px;max-width:85%;word-wrap:break-word}
 .msg.user{background:var(--bleu);color:#fff;margin-left:auto;border-bottom-right-radius:4px}
 .msg.bot{background:var(--bg);border:1px solid var(--line);border-bottom-left-radius:4px}
 .msg.bot .src{display:block;font-size:10px;color:var(--violet);margin-top:6px;font-weight:600}
 .msg.loading{background:var(--bg);border:1px solid var(--line);border-bottom-left-radius:4px;color:var(--ink-soft);font-style:italic}
 .chat-input-row{display:flex;gap:8px;margin-bottom:16px}
+.chat-photo-preview{display:flex;align-items:center;gap:10px;background:var(--violet-light);border:1px solid var(--line);border-radius:12px;padding:8px 10px;margin-bottom:10px;font-size:13px}
+.chat-photo-preview img{width:52px;height:52px;object-fit:cover;border-radius:8px;border:1px solid var(--line)}
+.chat-photo-preview .x{margin-left:auto;background:none;border:none;font-size:18px;cursor:pointer;color:var(--ink-soft)}
 .chat-input-row input{flex:1}
 .suggest-row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
 .suggest-chip{background:var(--card);border:1px solid var(--line);padding:6px 12px;border-radius:20px;font-size:12px;cursor:pointer;transition:.2s}
@@ -257,7 +260,7 @@ body[data-plan="annuel"]     {--plan:#b45309;--plan2:#92400e;--plansoft:#fff4e0}
 .plan-card[data-plan="annuel"]     {--pc:#b45309}
 .plan-card.current{background:var(--plansoft)}
 </style>
-<script>window.__ECOLEMAX_API__ = "https://ecolemax-sycheikhcorp.koyeb.app";</script>
+<script>window.__ECOLEMAX_API__ = "https://ecolemax.onrender.com";</script>
 </head>
 <body>
 
@@ -405,9 +408,10 @@ body[data-plan="annuel"]     {--plan:#b45309;--plan2:#92400e;--plansoft:#fff4e0}
       <div class="suggest-chip" onclick="askSuggest('Explique la loi de Newton F=ma')">Newton</div>
       <div class="suggest-chip" onclick="askSuggest('Capitale du Sénégal ?')">Dakar</div>
     </div>
+    <div id="chatPhotoPreview" class="chat-photo-preview" style="display:none"></div>
     <div class="chat-input-row">
-      <button class="chat-photo-btn" onclick="document.getElementById('chatPhoto').click()" title="Envoyer une photo">📷</button>
-      <input type="file" id="chatPhoto" accept="image/*" capture="environment" style="display:none" onchange="onChatPhotoSelected(event)">
+      <button class="chat-photo-btn" onclick="document.getElementById('chatPhoto').click()" title="Ajouter une photo (appareil ou galerie)">📷</button>
+      <input type="file" id="chatPhoto" accept="image/*" style="display:none" onchange="onChatPhotoSelected(event)">
       <input type="text" id="chatInput" placeholder="Ta question... ou envoie une photo" onkeydown="if(event.key==='Enter')askIA()">
       <button class="btn btn-primary" onclick="askIA()">➤</button>
     </div>
@@ -552,6 +556,7 @@ body[data-plan="annuel"]     {--plan:#b45309;--plan2:#92400e;--plansoft:#fff4e0}
     <div class="card">
       <div class="prof-card" onclick="goToTab('more')"><div class="ic">⚙️</div><div class="lb">Paramètres</div><div class="val">→</div></div>
       <div class="prof-card" onclick="goToTab('abonnement')"><div class="ic">💎</div><div class="lb">Abonnement / Changer de plan</div><div class="val" id="profPlan">—</div></div>
+      <div id="profPlansBox" style="padding:4px 0 2px"></div>
       <div class="prof-card" onclick="goToTab('history')"><div class="ic">🕒</div><div class="lb">Historique</div><div class="val">→</div></div>
       <div class="prof-card" onclick="goToTab('results')"><div class="ic">📊</div><div class="lb">Résultats</div><div class="val">→</div></div>
       <div class="prof-card" onclick="goToTab('notifs')"><div class="ic">🔔</div><div class="lb">Notifications</div><div class="val" id="profNotif">0</div></div>
@@ -641,5 +646,6 @@ body[data-plan="annuel"]     {--plan:#b45309;--plan2:#92400e;--plansoft:#fff4e0}
   </div>
 </div>
 <script src="app.js" defer></script>
+<script src="i18n.js" defer></script>
 </body>
 </html>
