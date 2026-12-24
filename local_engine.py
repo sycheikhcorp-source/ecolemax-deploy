@@ -14,6 +14,57 @@ import unicodedata as _ud
 import content_gen as G
 
 # ─────────────────────────────────────────────────────────────
+# Sigles courants (réponse déterministe : « Que signifie ADN ? »)
+# ─────────────────────────────────────────────────────────────
+SIGLES = {
+    "ADN": "acide désoxyribonucléique (la molécule qui porte l'information génétique)",
+    "ARN": "acide ribonucléique",
+    "VIH": "virus de l'immunodéficience humaine",
+    "SIDA": "syndrome d'immunodéficience acquise",
+    "ONU": "Organisation des Nations unies",
+    "OMS": "Organisation mondiale de la santé",
+    "UNESCO": "Organisation des Nations unies pour l'éducation, la science et la culture",
+    "UNICEF": "Fonds des Nations unies pour l'enfance",
+    "PIB": "produit intérieur brut",
+    "PNB": "produit national brut",
+    "IDH": "indice de développement humain",
+    "CEDEAO": "Communauté économique des États de l'Afrique de l'Ouest",
+    "UEMOA": "Union économique et monétaire ouest-africaine",
+    "BCEAO": "Banque centrale des États de l'Afrique de l'Ouest",
+    "FCFA": "franc de la Communauté financière africaine",
+    "SVT": "sciences de la vie et de la Terre",
+    "IA": "intelligence artificielle",
+    "TIC": "technologies de l'information et de la communication",
+    "ONG": "organisation non gouvernementale",
+    "URSS": "Union des républiques socialistes soviétiques",
+    "USA": "États-Unis d'Amérique",
+    "RDC": "République démocratique du Congo",
+    "PNUD": "Programme des Nations unies pour le développement",
+    "FAO": "Organisation des Nations unies pour l'alimentation et l'agriculture",
+    "OMC": "Organisation mondiale du commerce",
+    "PMA": "pays les moins avancés",
+    "QVCT": "qualité de vie au travail",
+    "BD": "bande dessinée",
+    "EPS": "éducation physique et sportive",
+}
+
+_MOTS_DEFINITION = ("signifie", "signifient", "veut dire", "veux dire", "veulent dire",
+                    "definition", "définition", "c est quoi", "c'est quoi", "kesako")
+
+
+def _essai_sigle(q):
+    """« Que signifie ADN ? » → développement du sigle, réponse sûre."""
+    bas = (q or "").lower()
+    if not any(m in bas for m in _MOTS_DEFINITION):
+        return None
+    for mot in _re.findall(r"[A-Za-zÀ-ÿ]{2,8}", q or ""):
+        sig = mot.upper()
+        if sig in SIGLES:
+            return "**%s : %s**" % (sig, SIGLES[sig])
+    return None
+
+
+# ─────────────────────────────────────────────────────────────
 # Index de faits vérifiés
 # ─────────────────────────────────────────────────────────────
 FAITS = []          # [(question, reponse, explication)]
@@ -80,6 +131,13 @@ def _construire():
         try:
             _ajouter("Quelle est la capitale du %s ?" % p[0], p[1],
                      "Capitale du %s (%s), monnaie : %s." % (p[0], p[2], p[3]))
+        except Exception:
+            pass
+    # monnaies
+    for p in getattr(G, "PAYS", []):
+        try:
+            _ajouter("Quelle est la monnaie du %s ?" % p[0], p[3],
+                     "La monnaie du %s est : %s. Capitale : %s." % (p[0], p[3], p[1]))
         except Exception:
             pass
     # fleuves
@@ -328,8 +386,8 @@ def reponse_avec_score(question, conn=None, seuil=SEUIL_APPROX):
     if not q:
         return "", 0.0
 
-    # 1) calculs et conjugaisons : déterministes, donc toujours sûrs
-    for essai in (_essai_calcul, _essai_conjugaison):
+    # 1) calculs, conjugaisons et sigles : déterministes, donc toujours sûrs
+    for essai in (_essai_sigle, _essai_calcul, _essai_conjugaison):
         try:
             r = essai(q)
         except Exception:
