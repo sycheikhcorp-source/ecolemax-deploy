@@ -1,7 +1,7 @@
 # Archives APK / AAB
 
 Les anciennes archives (1.0.0 → 1.0.3) ont été retirées le 2026-12-24 : elles
-pointaient encore vers l'ancien serveur (`onrender.com`).
+pointaient encore vers l'ancien hébergeur (Render), qui n'est plus utilisé.
 
 La version courante est servie directement par l'application :
 
