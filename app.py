@@ -1727,17 +1727,33 @@ def app_html():
 def dashboard():
     return serve_html("dashboard.html")
 
+@app.route("/telecharger")
 @app.route("/telecharger.html")
+@app.route("/download")
 def telecharger():
     return serve_html("telecharger.html")
 
+@app.route("/tester")
 @app.route("/tester.html")
 def tester():
     return serve_html("tester.html")
 
+@app.route("/securite")
 @app.route("/securite.html")
 def securite():
     return serve_html("securite.html")
+
+@app.route("/manifest.webmanifest")
+@app.route("/manifest.json")
+def manifeste_pwa():
+    """Manifeste PWA (installable sur Android/iOS) — servi depuis projet/pwa/manifest.json."""
+    fp = os.path.join(PROJET_DIR, "pwa", "manifest.json")
+    if not os.path.isfile(fp):
+        return Response('{"name":"EcoleMax","short_name":"EcoleMax","start_url":"/"}',
+                        mimetype="application/manifest+json")
+    with open(fp, "r", encoding="utf-8") as f:
+        contenu = f.read()
+    return Response(contenu, mimetype="application/manifest+json")
 
 @app.route("/EcoleMax.aab")
 def download_aab():
