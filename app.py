@@ -1733,9 +1733,20 @@ def download_aab():
     return send_file(fp, mimetype="application/octet-stream",
                      as_attachment=True, download_name="EcoleMax.aab")
 
+APK_CANDIDATS = ("EcoleMax-1.0.2.apk", "EcoleMax.apk")
+
 @app.route("/EcoleMax.apk")
 def apk():
-    return send_file(os.path.join(os.path.dirname(os.path.abspath(__file__)), "EcoleMax.apk"), as_attachment=True)
+    """Sert toujours la derniere version de l'application (1.0.2 en priorite)."""
+    base = os.path.dirname(os.path.abspath(__file__))
+    for nom in APK_CANDIDATS:
+        fp = os.path.join(base, nom)
+        if os.path.isfile(fp):
+            rep = send_file(fp, mimetype="application/vnd.android.package-archive",
+                            as_attachment=True, download_name="EcoleMax.apk")
+            rep.headers["Cache-Control"] = "no-cache, max-age=0"
+            return rep
+    return Response("APK indisponible", status=404)
 
 @app.route("/favicon.ico")
 def favicon():
