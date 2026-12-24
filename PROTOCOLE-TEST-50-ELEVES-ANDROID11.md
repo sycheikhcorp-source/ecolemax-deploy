@@ -1,7 +1,7 @@
 # PROTOCOLE DE TEST — 50 ÉLÈVES SUR ANDROID 11+ (ÉcoleMax)
 
 **Date : 24 décembre 2026** · Plateforme : `https://ecolemax.onrender.com` (GitHub → Render)
-**APK distribué :** `EcoleMax.apk` (v1.0.3, 145 Ko, signé, **minSdk 23 = Android 6.0 et plus** → Android 11, 12, 13, 14, 15, 16 couverts)
+**APK distribué :** `EcoleMax.apk` (**v1.0.6**, 173 842 octets, signé v1+v2+v3 avec la même clé que les versions précédentes → mise à jour par-dessus sans désinstaller, **minSdk 23 = Android 6.0 et plus** → Android 11, 12, 13, 14, 15, 16 couverts ; icône et interface **bleu/blanc/violet**)
 
 > Aucun tunnel, aucun Cloudflare, aucune adresse temporaire : tout passe par **GitHub + Render**.
 
@@ -19,7 +19,7 @@
 | Santé du serveur | https://ecolemax.onrender.com/health |
 | Catalogue SYCHEIKHCORP | https://ecolemax.onrender.com/catalogue |
 
-- Mot de passe du tableau de bord : **`ecolemax2026`** (à ne jamais écrire sur la fiche élève).
+- Mot de passe du tableau de bord : **communiqué séparément** par l'administrateur (il a été changé le 24/12 : `ecolemax2026` n'ouvre plus le dashboard). À ne jamais écrire sur la fiche élève.
 - Les élèves n'ont pas besoin de ce mot de passe.
 
 **Contrôle de départ (30 s)** — ouvrir `https://ecolemax.onrender.com/health` : la réponse doit contenir
@@ -30,7 +30,7 @@
 ## 1. Préparatifs (10 minutes, côté organisateur)
 
 1. **Ouvrir le dashboard** sur un ordinateur ou une tablette : https://ecolemax.onrender.com/dashboard.html
-   - se connecter avec `ecolemax2026` ;
+   - se connecter avec le mot de passe administrateur (communiqué séparément) ;
    - laisser l'onglet ouvert : il se rafraîchit **tout seul toutes les 5 secondes**.
 2. **Onglet « Inscriptions »** : c'est là que tout se voit en direct.
    - Bouton **📱 Depuis l'APK** : n'affiche que les élèves inscrits depuis l'application Android.
@@ -46,7 +46,7 @@
    > 1) Télécharge l'application : https://ecolemax.onrender.com/EcoleMax.apk
    > 2) Ouvre le fichier téléchargé → « Installer » (autorise les applications inconnues si Android le demande)
    > 3) Ouvre **ÉcoleMax** → « S'inscrire — Essai 48 H gratuit »
-   > 4) Pseudo : **t50-XX** (XX = ton numéro de 1 à 50) · Email : ton email · Mot de passe : **Ecolemax2026**
+   > 4) Pseudo : **t50-XX** (XX = ton numéro de 1 à 50) · Email : ton email · Mot de passe : **Test2026!** (8 caractères minimum, lettres + chiffres)
    > 5) Note le **code de récupération** affiché à l'inscription.
    > 6) Une fois connecté : pose une question à l'IA, fais 1 quiz et 1 exercice.
    > 7) Puis ouvre https://ecolemax.onrender.com/app.html sur ton navigateur et connecte-toi avec le même compte.
@@ -121,7 +121,7 @@ Résultat attendu : `"status":"ok"`, `content-length: 145753`, et `200` pour les
 
 ## 5. Ce qui est déjà validé techniquement (24/12/2026)
 
-- APK v1.0.3 : signé, 145 753 octets, **minSdk 23 (Android 6.0+)**, URL chargée `https://ecolemax.onrender.com` (vérifiée dans le binaire).
+- APK v1.0.6 : signé v1+v2+v3 (même certificat que v1.0.3 → 1.0.5), 173 842 octets, **minSdk 23 (Android 6.0+)**, targetSdk 36, URL `https://ecolemax.onrender.com` (vérifiée dans le binaire), icônes et pages **bleu/violet** (vérifié dans l'APK).
 - Inscription, connexion, IA (Gemini), traduction (DeepL), correction de texte, exercices, quiz, historique, notifications, support : testés et fonctionnels sur la version en ligne.
 - Détection du canal : l'APK envoie l'identifiant `EcoleMaxApp/<version>` dans son User-Agent, le serveur enregistre l'inscription avec `canal = app` (visible dans le dashboard).
 - Le dashboard se met à jour toutes les 5 s et affiche la fiche détaillée d'un élève (résultats + activité).
@@ -131,4 +131,4 @@ Résultat attendu : `"status":"ok"`, `content-length: 145753`, et `200` pour les
 - **Paiements** : l'activation d'un abonnement reste manuelle (vérification Wave / Orange Money par l'administrateur). Les élèves restent sur l'essai gratuit 48 H pendant le test.
 - **SMS** : le compte opérateur est en mode test ; le code de récupération est affiché à l'écran.
 - **Offre Render gratuite** : un réveil peut prendre jusqu'à ~30 s après une longue inactivité — lancer le contrôle de la section 3 avant le test pour « réveiller » le service.
-- **Icône de l'APK** : le lanceur Android garde l'icône verte de la v1.0.3 (l'APK n'est pas reconstruit dans cet environnement) ; l'interface à l'intérieur de l'application est en bleu/violet comme le site et le dashboard.
+- **Apparence de l'APK** : icône de lanceur, écran de démarrage et interface interne sont **bleu/blanc/violet** (v1.0.6).

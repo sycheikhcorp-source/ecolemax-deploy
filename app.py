@@ -2096,7 +2096,7 @@ def static_files(filename):
 #     le rechargement ;
 #   • /sw.js sert un service worker « auto-destructeur » versionné (il vide les
 #     caches, se désinscrit, puis recharge l'onglet).
-VERSION_APP = "2.6.2"
+VERSION_APP = "2.6.3"
 BUILD_APP = "v8-2026-12-24"
 CACHE_TAG = "%s-%s" % (VERSION_APP, BUILD_APP.split("-")[0])   # ex. 2.6.1-v7
 
