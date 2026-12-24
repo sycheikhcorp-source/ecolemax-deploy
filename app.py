@@ -1729,8 +1729,9 @@ def health():
     return jsonify({
         "status": "ok",
         "service": "ecolemax",
-        "version": "2.6.1",
-        "build": "v7-2026-12-24",
+        "version": VERSION_APP,
+        "build": BUILD_APP,
+        "cache_tag": CACHE_TAG,
         "time": now(),
         "uptime_s": int(time.time() - DEMARRE_A),
         "uptime_h": round((time.time() - DEMARRE_A) / 3600.0, 2),
@@ -1827,8 +1828,67 @@ def static_files(filename):
                 "json": "application/json", "webmanifest": "application/manifest+json",
                 "woff": "font/woff", "woff2": "font/woff2", "ttf": "font/ttf",
             }.get(ext, "application/octet-stream")
-            return send_file(fp, mimetype=mime)
+            rep = send_file(fp, mimetype=mime)
+            if ext in ("js", "css"):
+                # Anti-cache : le navigateur revalide toujours le script/la feuille de style
+                rep.headers["Cache-Control"] = "no-cache, must-revalidate, max-age=0"
+                rep.headers["X-EcoleMax-Cache"] = CACHE_TAG
+            return rep
     return Response("404 Not Found", status=404)
+
+# ── Anti-cache / service worker ───────────────────────────────────────────────
+# Une version de page est désormais injectée dans chaque réponse HTML :
+#   • l'ancien service worker (PWA) est désinscrit et tous ses caches sont vidés
+#     par un script en ligne, sans que l'élève touche aux réglages du navigateur ;
+#   • les URL des scripts/feuilles de style reçoivent ?v=<cache_tag> pour forcer
+#     le rechargement ;
+#   • /sw.js sert un service worker « auto-destructeur » versionné (il vide les
+#     caches, se désinscrit, puis recharge l'onglet).
+VERSION_APP = "2.6.1"
+BUILD_APP = "v7-2026-12-24"
+CACHE_TAG = "%s-%s" % (VERSION_APP, BUILD_APP.split("-")[0])   # ex. 2.6.1-v7
+
+_SCRIPT_ANTI_CACHE = (
+    '<script id="ecolemax-anti-cache">/* %s */'
+    '(function(){try{if(navigator.serviceWorker){navigator.serviceWorker.getRegistrations()'
+    '.then(function(rs){rs.forEach(function(r){try{r.unregister()}catch(e){}})}).catch(function(){})}}catch(e){}'
+    'try{if(window.caches){caches.keys().then(function(ks){ks.forEach(function(k){try{caches.delete(k)}catch(e){}})})'
+    '.catch(function(){})}}catch(e){}})();</script>'
+) % CACHE_TAG
+
+SW_JS = """/* EcoleMax %s — service worker auto-destructeur (anti-cache).
+   Il supprime TOUS les caches de l'origine, se desinscrit, puis recharge l'onglet :
+   tout le monde recoit la page et le script de la version en cours. */
+var CACHE_TAG = "%s";
+self.addEventListener("install", function () { self.skipWaiting(); });
+self.addEventListener("activate", function (ev) {
+  ev.waitUntil((async function () {
+    try { var ks = await caches.keys(); await Promise.all(ks.map(function (k) { return caches.delete(k); })); } catch (e) {}
+    try { await self.registration.unregister(); } catch (e) {}
+    try {
+      var cs = await self.clients.matchAll({ type: "window" });
+      cs.forEach(function (c) { try { c.navigate(c.url); } catch (e) {} });
+    } catch (e) {}
+  })());
+});
+self.addEventListener("fetch", function () { /* aucun cache : le reseau repond toujours */ });
+"""
+
+
+@app.route("/sw.js")
+def service_worker():
+    """Service worker versionne : vide les caches puis se desinscrit."""
+    rep = Response(SW_JS % (VERSION_APP, CACHE_TAG), mimetype="application/javascript")
+    rep.headers["Cache-Control"] = "no-cache, no-store, must-revalidate, max-age=0"
+    rep.headers["Service-Worker-Allowed"] = "/"
+    return rep
+
+
+@app.route("/api/version")
+def api_version():
+    """Version de l'application et jeton de cache (verification anti-cache)."""
+    return jsonify({"version": VERSION_APP, "build": BUILD_APP, "cache_tag": CACHE_TAG})
+
 
 def serve_html(filename):
     """Sert un fichier HTML avec le bon Content-Type et injecte l'URL API."""
@@ -1876,9 +1936,26 @@ def serve_html(filename):
                     content, count=1)
         except Exception:
             pass
+    # Anti-cache : version dans l'URL des scripts et feuilles de style locales
+    try:
+        import re as _re3
+        content = _re3.sub(r'((?:src|href)=")([A-Za-z0-9_\-]+(?:/[A-Za-z0-9_\-]+)*\.(?:js|css))(")',
+                           lambda m: m.group(1) + m.group(2) + "?v=" + CACHE_TAG + m.group(3),
+                           content)
+    except Exception:
+        pass
+    # Anti-cache : script qui desinscrit l'ancien service worker et vide ses caches
+    if "ecolemax-anti-cache" not in content:
+        if "</head>" in content:
+            content = content.replace("</head>", "  " + _SCRIPT_ANTI_CACHE + "\n</head>", 1)
+        else:
+            content = _SCRIPT_ANTI_CACHE + "\n" + content
     resp = Response(content, mimetype="text/html; charset=utf-8")
-    resp.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
+    resp.headers["Cache-Control"] = "no-cache, no-store, must-revalidate, max-age=0"
+    resp.headers["Pragma"] = "no-cache"
+    resp.headers["Expires"] = "0"
     resp.headers["X-Content-Type-Options"] = "nosniff"
+    resp.headers["X-EcoleMax-Cache"] = CACHE_TAG
     return resp
 
 @app.route("/api/plans")
@@ -3682,9 +3759,9 @@ def keepalive():
     """Ping du service toutes les 4 minutes pour qu'il ne se mette jamais en veille."""
     import fcntl
     import urllib.request as urlreq
-    # URL publique du service : Render, Koyeb (KOYEB_PUBLIC_DOMAIN injecte par la
-    # plateforme), ou definie a la main avec APP_URL. Aucune valeur en dur : sur
-    # Koyeb l'ancienne valeur par defaut (onrender.com) pointait vers un autre site.
+    # URL publique du service : Koyeb (KOYEB_PUBLIC_DOMAIN injecte par la
+    # plateforme), ou definie a la main avec APP_URL. Aucune valeur en dur :
+    # le service ping sa propre URL publique, jamais celle d'un autre hebergeur.
     _dom_koyeb = (os.environ.get("KOYEB_PUBLIC_DOMAIN", "") or "").strip().strip("/")
     if _dom_koyeb and not _dom_koyeb.startswith("http"):
         _dom_koyeb = "https://" + _dom_koyeb

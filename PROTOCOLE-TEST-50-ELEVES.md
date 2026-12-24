@@ -12,16 +12,16 @@ site, avec **le même compte**, pendant que tu les vois apparaître dans le tabl
 
 | Quoi | Lien |
 |---|---|
-| Site (inscription / connexion) | https://ecolemax.onrender.com |
-| Application web (élève) | https://ecolemax.onrender.com/app.html |
-| Téléchargement de l'APK | https://ecolemax.onrender.com/telecharger.html |
-| Tableau de bord (toi) | https://ecolemax.onrender.com/dashboard |
-| Santé du serveur | https://ecolemax.onrender.com/health |
+| Site (inscription / connexion) | https://ecolemax-sycheikhcorp.koyeb.app |
+| Application web (élève) | https://ecolemax-sycheikhcorp.koyeb.app/app.html |
+| Téléchargement de l'APK | https://ecolemax-sycheikhcorp.koyeb.app/telecharger.html |
+| Tableau de bord (toi) | https://ecolemax-sycheikhcorp.koyeb.app/dashboard |
+| Santé du serveur | https://ecolemax-sycheikhcorp.koyeb.app/health |
 
 - Mot de passe du tableau de bord : **`ecolemax2026`** (ne l'écris pas sur la fiche élève).
 - Les élèves n'ont **pas** besoin du mot de passe admin.
 
-**Contrôle de départ (30 secondes)** — ouvrir `https://ecolemax.onrender.com/health` :
+**Contrôle de départ (30 secondes)** — ouvrir `https://ecolemax-sycheikhcorp.koyeb.app/health` :
 
 ```json
 {"status":"ok","version":"2.5.0","uptime_s":...,"keepalive":{"ok":true}}
@@ -35,7 +35,7 @@ Si `status` n'est pas `ok` ou si la page ne répond pas : attendre 60 s et rées
 ## 1. Ce que tu prépares (10 minutes)
 
 1. **Téléphone ou ordinateur de l'admin** :
-   - ouvrir le tableau de bord : https://ecolemax.onrender.com/dashboard
+   - ouvrir le tableau de bord : https://ecolemax-sycheikhcorp.koyeb.app/dashboard
    - se connecter avec le mot de passe admin
    - laisser cet onglet ouvert : il se rafraîchit **tout seul toutes les 5 s** (onglet *Vue d'ensemble* : compteurs temps réel, et *Inscriptions* : liste des nouveaux élèves).
 2. **Suivi détaillé (recommandé)** : sur ton ordinateur, lancer le script de surveillance — il affiche chaque nouvel élève, son canal (app / site) et la latence du serveur, et écrit un CSV :
@@ -120,7 +120,7 @@ python3 tests/test_charge_finale.py --n 50 --etirement 60 --rapport rapport_char
 
 > **🎓 Test ÉcoleMax — 50 élèves en même temps**
 >
-> 1️⃣ Installe l'application : https://ecolemax.onrender.com/telecharger.html
+> 1️⃣ Installe l'application : https://ecolemax-sycheikhcorp.koyeb.app/telecharger.html
 >    (ouvre ce lien sur ton téléphone → « Télécharger l'application » → « Installer » ;
 >     si Android demande l'autorisation : *Autoriser l'installation d'applications inconnues*.)
 >
@@ -130,7 +130,7 @@ python3 tests/test_charge_finale.py --n 50 --etirement 60 --rapport rapport_char
 >    - Niveau : ton niveau
 >    - **Note bien le CODE DE RÉCUPÉRATION** affiché après l'inscription (capture d'écran).
 >
-> 3️⃣ Ouvre ensuite le site **https://ecolemax.onrender.com** dans ton navigateur et connecte-toi
+> 3️⃣ Ouvre ensuite le site **https://ecolemax-sycheikhcorp.koyeb.app** dans ton navigateur et connecte-toi
 >    avec **le même pseudo et le même mot de passe** → tu dois retrouver ton compte.
 >
 > 4️⃣ Utilise l'application : 1 exercice, 1 quiz, 1 question au professeur IA.

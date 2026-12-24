@@ -29,7 +29,7 @@ import urllib.error
 import urllib.request
 import concurrent.futures as cf
 
-BASE = (sys.argv[1] if len(sys.argv) > 1 else "https://ecolemax.onrender.com").rstrip("/")
+BASE = (sys.argv[1] if len(sys.argv) > 1 else "https://ecolemax-sycheikhcorp.koyeb.app").rstrip("/")
 N = 60
 WORKERS = 60          # nombre d'élèves réellement simultanés
 SKIP_REGISTER = False

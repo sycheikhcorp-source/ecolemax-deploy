@@ -3,7 +3,7 @@
 le tableau de bord (création → activation admin → abonnement actif → Journal).
 
 Usage :
-    python3 tests/tester_paiements.py                         # https://ecolemax.onrender.com
+    python3 tests/tester_paiements.py                         # https://ecolemax-sycheikhcorp.koyeb.app
     python3 tests/tester_paiements.py http://127.0.0.1:8000
 
 Pour chaque moyen (Wave, Orange Money, Free Money, Carte) :
@@ -22,7 +22,7 @@ import time
 import urllib.error
 import urllib.request
 
-BASE = (sys.argv[1] if len(sys.argv) > 1 else "https://ecolemax.onrender.com").rstrip("/")
+BASE = (sys.argv[1] if len(sys.argv) > 1 else "https://ecolemax-sycheikhcorp.koyeb.app").rstrip("/")
 ADMIN = {"X-Admin-Password": "ecolemax2026"}
 RES = []
 

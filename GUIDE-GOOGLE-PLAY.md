@@ -12,7 +12,7 @@
 | **minSdk 24 (Android 7.0)** — fonctionne sur tous les téléphones récents | ✅ |
 | **Signature v2 + v3** | ✅ même clé que vos APK de test |
 | **Permissions minimales** (Internet seule) | ✅ |
-| **Politique de confidentialité en ligne** | ✅ https://ecolemax.onrender.com/confidentialite |
+| **Politique de confidentialité en ligne** | ✅ https://ecolemax-sycheikhcorp.koyeb.app/confidentialite |
 | **Suppression de compte dans l'app** (exigence Play) | ✅ Profil → Supprimer mon compte |
 | **Icône 512×512** | ✅ `play-store/icone-512.png` |
 | **Bannière 1024×500** | ✅ `play-store/banniere-1024x500.png` |
@@ -24,8 +24,8 @@
 
 | Fichier | Lien |
 |---|---|
-| **AAB (Google Play)** | https://ecolemax.onrender.com/EcoleMax.aab |
-| **APK (installation directe / test)** | https://ecolemax.onrender.com/EcoleMax.apk |
+| **AAB (Google Play)** | https://ecolemax-sycheikhcorp.koyeb.app/EcoleMax.aab |
+| **APK (installation directe / test)** | https://ecolemax-sycheikhcorp.koyeb.app/EcoleMax.apk |
 | Projet Android Studio complet | `ecolemax-android.zip` |
 
 ---
@@ -131,8 +131,8 @@ Bonne réussite scolaire ! 🎓
 
 **Coordonnées** :
 - E-mail : `sycheikhcorp@gmail.com`
-- Site web : `https://ecolemax.onrender.com`
-- Politique de confidentialité : `https://ecolemax.onrender.com/confidentialite`
+- Site web : `https://ecolemax-sycheikhcorp.koyeb.app`
+- Politique de confidentialité : `https://ecolemax-sycheikhcorp.koyeb.app/confidentialite`
 
 **Graphismes à téléverser** :
 | Emplacement | Fichier |
@@ -158,7 +158,7 @@ C'est la partie où la plupart des apps sont refusées. Répondez **exactement**
 | Utilisées pour le suivi (tracking) ? | **Non** |
 
 Lien de suppression de compte à indiquer :
-`https://ecolemax.onrender.com/confidentialite`
+`https://ecolemax-sycheikhcorp.koyeb.app/confidentialite`
 
 ### Étape 5 — Contenu de l'application
 
@@ -227,7 +227,7 @@ résultats) sont synchronisées.
 **« Comment un utilisateur supprime-t-il son compte ? »**
 → Dans l'application : **Profil → Supprimer mon compte**. La suppression est immédiate et
 définitive. La procédure est aussi décrite sur
-https://ecolemax.onrender.com/confidentialite
+https://ecolemax-sycheikhcorp.koyeb.app/confidentialite
 
 **« L'application collecte-t-elle des données d'enfants ? »**
 → L'application est un outil scolaire. Elle ne collecte que le pseudo, l'e-mail et le niveau

@@ -1,6 +1,6 @@
 # RAPPORT DE CHARGE RÉEL — ÉcoleMax · 50 élèves simultanés
 
-**24 décembre 2026** · cible : https://ecolemax.onrender.com (version 2.5.0, offre gratuite Render)
+**24 décembre 2026** · cible : https://ecolemax-sycheikhcorp.koyeb.app (version 2.5.0, offre gratuite Render)
 **Méthode** : aucune simulation. Le script `tests/test_charge_finale.py` crée de **vrais comptes** par
 l'API publique (inscription, connexion app, connexion site avec le même compte, /api/me, /api/subjects,
 /api/exercises, /api/quiz, réponse de quiz, professeur IA), pendant qu'un « administrateur » interroge le
