@@ -1804,17 +1804,33 @@ def app_html():
 def dashboard():
     return serve_html("dashboard.html")
 
+@app.route("/telecharger")
 @app.route("/telecharger.html")
+@app.route("/download")
 def telecharger():
     return serve_html("telecharger.html")
 
+@app.route("/tester")
 @app.route("/tester.html")
 def tester():
     return serve_html("tester.html")
 
+@app.route("/securite")
 @app.route("/securite.html")
 def securite():
     return serve_html("securite.html")
+
+@app.route("/manifest.webmanifest")
+@app.route("/manifest.json")
+def manifeste_pwa():
+    """Manifeste PWA (installable sur Android/iOS) — servi depuis projet/pwa/manifest.json."""
+    fp = os.path.join(PROJET_DIR, "pwa", "manifest.json")
+    if not os.path.isfile(fp):
+        return Response('{"name":"EcoleMax","short_name":"EcoleMax","start_url":"/"}',
+                        mimetype="application/manifest+json")
+    with open(fp, "r", encoding="utf-8") as f:
+        contenu = f.read()
+    return Response(contenu, mimetype="application/manifest+json")
 
 @app.route("/EcoleMax.aab")
 def download_aab():
@@ -1824,20 +1840,47 @@ def download_aab():
     return send_file(fp, mimetype="application/octet-stream",
                      as_attachment=True, download_name="EcoleMax.aab")
 
-APK_CANDIDATS = ("EcoleMax-1.0.5.apk", "EcoleMax-1.0.4.apk", "EcoleMax-1.0.3.apk", "EcoleMax.apk")
+APK_CANDIDATS = ("EcoleMax.apk",)   # repli si aucun EcoleMax-x.y.z.apk n'est present
+
+
+def apk_le_plus_recent():
+    """Retourne (chemin, "x.y.z") du PLUS RECENT EcoleMax-x.y.z.apk du dossier.
+
+    Avant, l'ordre etait fige ("EcoleMax-1.0.3.apk" en premier) : des qu'une
+    nouvelle version sortait, /EcoleMax.apk continuait de servir l'ancienne.
+    Ici on lit les versions et on sert la plus elevee ; EcoleMax.apk sert de repli.
+    """
+    base = os.path.dirname(os.path.abspath(__file__))
+    meilleur = None
+    try:
+        for nom in os.listdir(base):
+            m = re.match(r"^EcoleMax-(\d+)\.(\d+)\.(\d+)\.apk$", nom)
+            if not m:
+                continue
+            fp = os.path.join(base, nom)
+            if not os.path.isfile(fp):
+                continue
+            v = tuple(int(x) for x in m.groups())
+            if meilleur is None or v > meilleur[0]:
+                meilleur = (v, fp, "%d.%d.%d" % v)
+    except Exception:
+        meilleur = None
+    if meilleur:
+        return meilleur[1], meilleur[2]
+    repli = os.path.join(base, "EcoleMax.apk")
+    return (repli if os.path.isfile(repli) else None), ""
+
 
 @app.route("/EcoleMax.apk")
 def apk():
-    """Sert toujours la derniere version de l'application (1.0.2 en priorite)."""
-    base = os.path.dirname(os.path.abspath(__file__))
-    for nom in APK_CANDIDATS:
-        fp = os.path.join(base, nom)
-        if os.path.isfile(fp):
-            rep = send_file(fp, mimetype="application/vnd.android.package-archive",
-                            as_attachment=True, download_name="EcoleMax.apk")
-            rep.headers["Cache-Control"] = "no-cache, max-age=0"
-            return rep
-    return Response("APK indisponible", status=404)
+    """Sert toujours la derniere version de l'application."""
+    fp, _v = apk_le_plus_recent()
+    if not fp:
+        return Response("APK indisponible", status=404)
+    rep = send_file(fp, mimetype="application/vnd.android.package-archive",
+                    as_attachment=True, download_name="EcoleMax.apk")
+    rep.headers["Cache-Control"] = "no-cache, max-age=0"
+    return rep
 
 @app.route("/favicon.ico")
 def favicon():
@@ -1937,6 +1980,10 @@ def serve_html(filename):
         return Response("404 Not Found", status=404, mimetype="text/html")
     with open(fp, "r", encoding="utf-8") as f:
         content = f.read()
+    # Garde-fou domaine : toute adresse *.koyeb.app renvoie 404 (aucun service actif)
+    # -> on force le domaine officiel ecolemax.onrender.com dans les pages servies.
+    if "koyeb.app" in content:
+        content = re.sub(r"[a-z0-9-]+\.koyeb\.app", "ecolemax.onrender.com", content)
     # Injecter l'URL API absolute — gère plusieurs formats
     api_url = request.host_url.rstrip("/")
     # Format 1: const API = window.__ECOLEMAX_API__ || "";
@@ -1961,18 +2008,13 @@ def serve_html(filename):
         try:
             import re as _re
             _base = os.path.dirname(os.path.abspath(__file__))
-            _taille = None
-            for _nom in APK_CANDIDATS:
-                _fp = os.path.join(_base, _nom)
-                if os.path.isfile(_fp):
-                    _taille = os.path.getsize(_fp)
-                    break
-            if _taille:
-                _ko = int(round(_taille / 1024.0))
+            _fp_apk, _v_apk = apk_le_plus_recent()
+            if _fp_apk:
+                _ko = int(round(os.path.getsize(_fp_apk) / 1024.0))
                 content = _re.sub(
                     r'<p class="info">Version [^<]*</p>',
-                    '<p class="info">Version 1.0.3 &middot; %d Ko &middot; Android 6 → Android 16 '
-                    '(signature v1+v2+v3, build Gradle)</p>' % _ko,
+                    '<p class="info">Version %s &middot; %d Ko &middot; Android 6 → Android 16 '
+                    '(signature v1+v2+v3, build Gradle)</p>' % (_v_apk or "1.0.4", _ko),
                     content, count=1)
         except Exception:
             pass

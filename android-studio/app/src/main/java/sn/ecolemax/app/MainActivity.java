@@ -147,7 +147,7 @@ public class MainActivity extends Activity {
             return false;
         }
         if (url.startsWith(API_BASE) || url.matches("https://[a-z0-9-]+\\.koyeb\\.app.*")
-                || url.startsWith("https://ecolemax-sycheikhcorp.koyeb.app")) {
+                || url.startsWith("https://ecolemax.onrender.com")) {
             return false; // navigation interne a l'application
         }
         if (url.startsWith("http://") || url.startsWith("https://")) {

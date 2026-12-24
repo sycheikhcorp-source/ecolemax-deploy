@@ -1,7 +1,7 @@
 // Ping externe gratuit — réveille EcoleMax (Render) toutes les 5 minutes.
 // Netlify Scheduled Function : tourne côté Netlify, donc indépendant de Render.
 export default async () => {
-  const cibles = ["https://ecolemax-sycheikhcorp.koyeb.app/health"];
+  const cibles = ["https://ecolemax-flask-sycheikhcorp.koyeb.app/health"];
   const resultats = [];
 
   for (const url of cibles) {

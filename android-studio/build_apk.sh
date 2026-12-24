@@ -2,7 +2,7 @@
 # ─────────────────────────────────────────────────────────────────────────────
 #  Construit l'APK ÉcoleMax signé (release) avec l'adresse du serveur voulue.
 #
-#     ./build_apk.sh https://ecolemax-xxxx.koyeb.app
+#     ./build_apk.sh https://ecolemax.onrender.com
 #
 #  L'adresse est écrite aux DEUX endroits qui la contiennent :
 #    • app/src/main/assets/www/index.html   → window.__ECOLEMAX_API__ (le JS de l'app)
@@ -15,7 +15,7 @@
 set -e
 
 if [ -z "$1" ]; then
-    echo "usage: $0 <url_api>   ex: $0 https://ecolemax-xxxx.koyeb.app" >&2
+    echo "usage: $0 <url_api>   ex: $0 https://ecolemax.onrender.com" >&2
     exit 1
 fi
 URL="$(printf '%s' "$1" | sed 's:/*$::')"
