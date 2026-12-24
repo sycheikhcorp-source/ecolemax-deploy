@@ -1763,20 +1763,47 @@ def download_aab():
     return send_file(fp, mimetype="application/octet-stream",
                      as_attachment=True, download_name="EcoleMax.aab")
 
-APK_CANDIDATS = ("EcoleMax-1.0.3.apk", "EcoleMax-1.0.2.apk", "EcoleMax.apk")
+APK_CANDIDATS = ("EcoleMax.apk",)   # repli si aucun EcoleMax-x.y.z.apk n'est present
+
+
+def apk_le_plus_recent():
+    """Retourne (chemin, "x.y.z") du PLUS RECENT EcoleMax-x.y.z.apk du dossier.
+
+    Avant, l'ordre etait fige ("EcoleMax-1.0.3.apk" en premier) : des qu'une
+    nouvelle version sortait, /EcoleMax.apk continuait de servir l'ancienne.
+    Ici on lit les versions et on sert la plus elevee ; EcoleMax.apk sert de repli.
+    """
+    base = os.path.dirname(os.path.abspath(__file__))
+    meilleur = None
+    try:
+        for nom in os.listdir(base):
+            m = re.match(r"^EcoleMax-(\d+)\.(\d+)\.(\d+)\.apk$", nom)
+            if not m:
+                continue
+            fp = os.path.join(base, nom)
+            if not os.path.isfile(fp):
+                continue
+            v = tuple(int(x) for x in m.groups())
+            if meilleur is None or v > meilleur[0]:
+                meilleur = (v, fp, "%d.%d.%d" % v)
+    except Exception:
+        meilleur = None
+    if meilleur:
+        return meilleur[1], meilleur[2]
+    repli = os.path.join(base, "EcoleMax.apk")
+    return (repli if os.path.isfile(repli) else None), ""
+
 
 @app.route("/EcoleMax.apk")
 def apk():
-    """Sert toujours la derniere version de l'application (1.0.2 en priorite)."""
-    base = os.path.dirname(os.path.abspath(__file__))
-    for nom in APK_CANDIDATS:
-        fp = os.path.join(base, nom)
-        if os.path.isfile(fp):
-            rep = send_file(fp, mimetype="application/vnd.android.package-archive",
-                            as_attachment=True, download_name="EcoleMax.apk")
-            rep.headers["Cache-Control"] = "no-cache, max-age=0"
-            return rep
-    return Response("APK indisponible", status=404)
+    """Sert toujours la derniere version de l'application."""
+    fp, _v = apk_le_plus_recent()
+    if not fp:
+        return Response("APK indisponible", status=404)
+    rep = send_file(fp, mimetype="application/vnd.android.package-archive",
+                    as_attachment=True, download_name="EcoleMax.apk")
+    rep.headers["Cache-Control"] = "no-cache, max-age=0"
+    return rep
 
 @app.route("/favicon.ico")
 def favicon():
@@ -1900,18 +1927,13 @@ def serve_html(filename):
         try:
             import re as _re
             _base = os.path.dirname(os.path.abspath(__file__))
-            _taille = None
-            for _nom in APK_CANDIDATS:
-                _fp = os.path.join(_base, _nom)
-                if os.path.isfile(_fp):
-                    _taille = os.path.getsize(_fp)
-                    break
-            if _taille:
-                _ko = int(round(_taille / 1024.0))
+            _fp_apk, _v_apk = apk_le_plus_recent()
+            if _fp_apk:
+                _ko = int(round(os.path.getsize(_fp_apk) / 1024.0))
                 content = _re.sub(
                     r'<p class="info">Version [^<]*</p>',
-                    '<p class="info">Version 1.0.3 &middot; %d Ko &middot; Android 6 → Android 16 '
-                    '(signature v1+v2+v3, build Gradle)</p>' % _ko,
+                    '<p class="info">Version %s &middot; %d Ko &middot; Android 6 → Android 16 '
+                    '(signature v1+v2+v3, build Gradle)</p>' % (_v_apk or "1.0.4", _ko),
                     content, count=1)
         except Exception:
             pass

@@ -13,10 +13,10 @@ suffit pour 60 élèves : 1 worker × 8 threads, appels IA en I/O.
 
 ## URL du service
 
-- Site : `https://ecolemax-sycheikhcorp.koyeb.app`
-- Espace élève : `https://ecolemax-sycheikhcorp.koyeb.app/app`
-- Tableau de bord admin : `https://ecolemax-sycheikhcorp.koyeb.app/dashboard`
-- Téléchargement APK : `https://ecolemax-sycheikhcorp.koyeb.app/EcoleMax.apk`
+- Site : `https://ecolemax-flask-sycheikhcorp.koyeb.app`
+- Espace élève : `https://ecolemax-flask-sycheikhcorp.koyeb.app/app`
+- Tableau de bord admin : `https://ecolemax-flask-sycheikhcorp.koyeb.app/dashboard`
+- Téléchargement APK : `https://ecolemax-flask-sycheikhcorp.koyeb.app/EcoleMax.apk`
 - Mot de passe admin : `ecolemax2026`
 
 ## Point de vigilance : la mise en veille
@@ -30,7 +30,7 @@ Voir `KEEPALIVE-KOYEB.md` pour un robot GitHub Actions en secours.
 
 ```
 cd android-studio
-./build_apk.sh https://ecolemax-sycheikhcorp.koyeb.app
+./build_apk.sh https://ecolemax-flask-sycheikhcorp.koyeb.app
 ```
 
 L'APK signé (même clé que 1.0.0 → 1.0.3, donc mise à jour par-dessus sans désinstaller)

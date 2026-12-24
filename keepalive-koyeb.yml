@@ -18,7 +18,7 @@ jobs:
     steps:
       - name: Ping /health (3 essais)
         run: |
-          URL="https://ecolemax-sycheikhcorp.koyeb.app/health"
+          URL="https://ecolemax-flask-sycheikhcorp.koyeb.app/health"
           for i in 1 2 3; do
             code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 75 "$URL" || echo 000)
             echo "essai $i -> HTTP $code"

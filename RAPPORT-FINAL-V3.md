@@ -48,10 +48,10 @@ pas possible auparavant et faisait l'objet d'une limite que je vous avais signal
 
 | Fichier | Lien | Usage |
 |---|---|---|
-| **APK** | https://ecolemax-sycheikhcorp.koyeb.app/EcoleMax.apk | Installation directe sur les téléphones des élèves |
-| **AAB** | https://ecolemax-sycheikhcorp.koyeb.app/EcoleMax.aab | Envoi sur Google Play Console |
+| **APK** | https://ecolemax-flask-sycheikhcorp.koyeb.app/EcoleMax.apk | Installation directe sur les téléphones des élèves |
+| **AAB** | https://ecolemax-flask-sycheikhcorp.koyeb.app/EcoleMax.aab | Envoi sur Google Play Console |
 | **Guide Play** | `GUIDE-GOOGLE-PLAY.md` | Tout le processus de publication, étape par étape |
-| **Page installation** | https://ecolemax-sycheikhcorp.koyeb.app/telecharger.html | À envoyer aux élèves |
+| **Page installation** | https://ecolemax-flask-sycheikhcorp.koyeb.app/telecharger.html | À envoyer aux élèves |
 | **Projet Android Studio** | `ecolemax-android.zip` (96 Ko) | Pour ouvrir et modifier le code |
 
 ---
@@ -82,7 +82,7 @@ affichés à l'écran pour être transmis à l'élève. L'élève garde tous ses
 Le même pseudo et le même mot de passe fonctionnent sur :
 - l'application Android (téléphone 1),
 - l'application Android (téléphone 2),
-- `ecolemax-sycheikhcorp.koyeb.app/app.html` sur un ordinateur,
+- `ecolemax-flask-sycheikhcorp.koyeb.app/app.html` sur un ordinateur,
 - n'importe quel navigateur.
 
 Les données (plan, résultats, favoris, notifications) sont stockées **côté serveur** et non dans

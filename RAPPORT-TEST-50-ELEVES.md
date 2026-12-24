@@ -7,13 +7,13 @@
 
 | Service | Lien | État |
 |---|---|---|
-| **Site web** | https://ecolemax-sycheikhcorp.koyeb.app | ✅ 200 — 0,08 s |
-| **Application (web)** | https://ecolemax-sycheikhcorp.koyeb.app/app.html | ✅ 200 — 0,09 s |
-| **Tableau de bord** | https://ecolemax-sycheikhcorp.koyeb.app/dashboard | ✅ 200 — 0,09 s |
-| **APK à installer** | https://ecolemax-sycheikhcorp.koyeb.app/EcoleMax.apk | ✅ 200 — 91 396 octets |
-| **Catalogue partenaire** | https://ecolemax-sycheikhcorp.koyeb.app/catalogue | ✅ 200 |
-| **Page de téléchargement** | https://ecolemax-sycheikhcorp.koyeb.app/telecharger.html | ✅ 200 |
-| **API (santé)** | https://ecolemax-sycheikhcorp.koyeb.app/health | ✅ 200 |
+| **Site web** | https://ecolemax-flask-sycheikhcorp.koyeb.app | ✅ 200 — 0,08 s |
+| **Application (web)** | https://ecolemax-flask-sycheikhcorp.koyeb.app/app.html | ✅ 200 — 0,09 s |
+| **Tableau de bord** | https://ecolemax-flask-sycheikhcorp.koyeb.app/dashboard | ✅ 200 — 0,09 s |
+| **APK à installer** | https://ecolemax-flask-sycheikhcorp.koyeb.app/EcoleMax.apk | ✅ 200 — 91 396 octets |
+| **Catalogue partenaire** | https://ecolemax-flask-sycheikhcorp.koyeb.app/catalogue | ✅ 200 |
+| **Page de téléchargement** | https://ecolemax-flask-sycheikhcorp.koyeb.app/telecharger.html | ✅ 200 |
+| **API (santé)** | https://ecolemax-flask-sycheikhcorp.koyeb.app/health | ✅ 200 |
 
 **Mot de passe du tableau de bord :** `ecolemax2026`
 *(Il n'est plus écrit dans aucun fichier public — vous le saisissez à la connexion.)*
@@ -24,7 +24,7 @@
 
 ### 🔴 Cause racine trouvée : l'application ne pouvait pas parler au serveur
 L'APK contient le site **en local** (`file:///android_asset/www/index.html`) et appelle l'API en ligne
-`https://ecolemax-sycheikhcorp.koyeb.app`. Or le serveur **n'envoyait aucun en-tête CORS**.
+`https://ecolemax-flask-sycheikhcorp.koyeb.app`. Or le serveur **n'envoyait aucun en-tête CORS**.
 
 Depuis l'intérieur d'une application Android, l'origine est `null` : sans ces en-têtes, Android
 **bloque chaque appel** (inscription, connexion, exercices, quiz, IA). L'application s'ouvrait donc
@@ -103,14 +103,14 @@ Accès au tableau de bord **sans mot de passe** ou **avec un mauvais mot de pass
 ## 4. L'APK
 
 **Fichier :** `EcoleMax.apk` — 91 396 octets
-**Téléchargement :** https://ecolemax-sycheikhcorp.koyeb.app/EcoleMax.apk
+**Téléchargement :** https://ecolemax-flask-sycheikhcorp.koyeb.app/EcoleMax.apk
 
 | Caractéristique | Valeur |
 |---|---|
 | Compatibilité | **Android 10 et supérieur** (minSdk 29, targetSdk 34) |
 | Signature | **v1 + v2 + v3** — vérifiée |
 | Alignement | zipalign vérifié |
-| URL du backend | `https://ecolemax-sycheikhcorp.koyeb.app` (**jamais localhost**) |
+| URL du backend | `https://ecolemax-flask-sycheikhcorp.koyeb.app` (**jamais localhost**) |
 | Contenu embarqué | Site complet (inscription, connexion, exercices, quiz, IA) |
 | Fonctionne hors ligne | Interface oui, données non |
 
@@ -118,7 +118,7 @@ Accès au tableau de bord **sans mot de passe** ou **avec un mauvais mot de pass
 — identique entre ma version et celle servie par le serveur : c'est bien le même fichier.
 
 ### Comment les élèves l'installent (à leur envoyer par WhatsApp)
-1. Ouvrir **https://ecolemax-sycheikhcorp.koyeb.app/EcoleMax.apk** sur le téléphone
+1. Ouvrir **https://ecolemax-flask-sycheikhcorp.koyeb.app/EcoleMax.apk** sur le téléphone
 2. Le téléchargement démarre
 3. Ouvrir le fichier téléchargé
 4. Android demande d'autoriser l'installation → **Paramètres → Autoriser depuis cette source**
@@ -142,7 +142,7 @@ Accès au tableau de bord **sans mot de passe** ou **avec un mauvais mot de pass
 > **Recommandation : gardez l'APK fournie.** Elle est signée avec votre propre clé, sans filigrane,
 > sans dépendance à un service tiers, et son contenu est maîtrisé.
 > Les outils ci-dessus ne servent que de secours si vous voulez régénérer une version vous-même —
-> `freewebtoapk.com` est le meilleur choix gratuit (collez l'URL `https://ecolemax-sycheikhcorp.koyeb.app/app.html`).
+> `freewebtoapk.com` est le meilleur choix gratuit (collez l'URL `https://ecolemax-flask-sycheikhcorp.koyeb.app/app.html`).
 
 ---
 

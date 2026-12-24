@@ -111,7 +111,7 @@ curl -s -X POST $B/api/ai/ask -H "Content-Type: application/json" \
 
 ## 5. Basculer l'application Android sur Koyeb
 
-Le fichier `android-app/` pointe vers `https://ecolemax-sycheikhcorp.koyeb.app`.
+Le fichier `android-app/` pointe vers `https://ecolemax-flask-sycheikhcorp.koyeb.app`.
 Pour basculer : remplacer l'URL de base par `https://<ton-url>.koyeb.app`,
 reconstruire l'APK (`projet/build-apk.sh`) et redistribuer aux 60 élèves.
 

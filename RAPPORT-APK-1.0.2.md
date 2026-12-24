@@ -9,7 +9,7 @@
 | Fichier | `EcoleMax.apk` (racine) — copie d'archive : `projet/telechargements/EcoleMax-1.0.2.apk` — produit par `./gradlew :app:assembleRelease` dans `android-studio/` |
 | Taille | 145 315 octets (142 Ko) — fichier compilé par **Gradle / Android Studio** (`:app:assembleRelease`) |
 | SHA-256 | `7e8ab294619cf26ca2be3b3a1e14483abd6af4d47acb55e9f578386b29d8ca30` |
-| Lien public | https://ecolemax-sycheikhcorp.koyeb.app/EcoleMax.apk |
+| Lien public | https://ecolemax-flask-sycheikhcorp.koyeb.app/EcoleMax.apk |
 
 ## Compatibilité (vérifiée avec `aapt2` + `apksigner`)
 
@@ -38,7 +38,7 @@
 4. **Sélecteur de photo natif** : le bouton « photo » de l'app ouvre la galerie du téléphone
    (avant : rien ne se passait, la WebView ignorait le champ fichier).
 5. **Accès `file://` + CORS débloqué** dans la WebView : l'application embarquée
-   (`assets/www/index.html`) peut appeler l'API `https://ecolemax-sycheikhcorp.koyeb.app`.
+   (`assets/www/index.html`) peut appeler l'API `https://ecolemax-flask-sycheikhcorp.koyeb.app`.
 6. **Liens externes** (WhatsApp, tel:, mailto:, autres sites) ouverts dans le navigateur du téléphone
    tandis que le site ÉcoleMax reste dans l'application.
 7. **Navigateur intégré** : retour arrière Android géré, état de la page conservé (rotation, veille),
@@ -81,7 +81,7 @@ avec exactement le même contenu applicatif :
 | Signature du fichier **téléchargé depuis Render** | ✅ v1 + v2 + v3 · même clé (empreinte `d032ac58…`) |
 | Alignement du fichier téléchargé | ✅ `zipalign -c 4` |
 | Manifeste du fichier téléchargé | ✅ `sn.ecolemax.app` 1.0.2 (code 3) · minSdk 23 · targetSdk 36 |
-| Assets embarqués | ✅ `index.html` + `app.js` (syntaxe vérifiée) + API injectée `https://ecolemax-sycheikhcorp.koyeb.app` |
+| Assets embarqués | ✅ `index.html` + `app.js` (syntaxe vérifiée) + API injectée `https://ecolemax-flask-sycheikhcorp.koyeb.app` |
 | Site, app élève, dashboard, page de téléchargement | ✅ HTTP 200 |
 | Inscription réelle (canal « app ») puis connexion du **même compte** sur le site | ✅ compte créé, visible immédiatement dans le dashboard admin (canal *app*, dernière activité *site*) |
 | Dashboard admin : stats, liste utilisateurs, suppression | ✅ (les 2 comptes de test créés pour la vérification ont été supprimés) |
@@ -109,7 +109,7 @@ avec exactement le même contenu applicatif :
 
 | Élément | Valeur |
 |---|---|
-| Téléchargement | https://ecolemax-sycheikhcorp.koyeb.app/telechargements/EcoleMax-AndroidStudio-1.0.2.zip (198 083 octets) |
+| Téléchargement | https://ecolemax-flask-sycheikhcorp.koyeb.app/telechargements/EcoleMax-AndroidStudio-1.0.2.zip (198 083 octets) |
 | Dossier source dans le dépôt | `android-studio/` |
 | Contenu | `settings.gradle`, `build.gradle`, `gradle.properties`, `keystore.properties`, `gradlew`/`gradlew.bat` (wrapper 8.14.3), `keystore/ecolemax.keystore`, `app/build.gradle`, `app/src/main/{AndroidManifest.xml,java,res,assets}`, `README.md` |
 | Variant à choisir | **release** (panneau *Build Variants*) — signé automatiquement par la clé ÉcoleMax |
@@ -133,7 +133,7 @@ avec exactement le même contenu applicatif :
 
 ## Installation sur un téléphone
 
-1. Ouvrir https://ecolemax-sycheikhcorp.koyeb.app/telecharger.html sur le téléphone (ou scanner le QR du site).
+1. Ouvrir https://ecolemax-flask-sycheikhcorp.koyeb.app/telecharger.html sur le téléphone (ou scanner le QR du site).
 2. Télécharger l'APK, puis « Installer » (autoriser « Installer des applications inconnues » pour le navigateur).
 3. Se connecter avec le compte créé sur le site : **le même compte fonctionne sur le site, dans l'app et dans le dashboard**.
 

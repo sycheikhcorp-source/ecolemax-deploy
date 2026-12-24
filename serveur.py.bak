@@ -17,7 +17,7 @@ ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD", "ecolemax2026")
 POLLINATIONS_URL = "https://text.pollinations.ai/openai"
 OVH_AI_URL = "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions"
 OVH_AI_MODEL = "meta-llama/Llama-3.3-70B-Instruct"
-POLLINATIONS_REFERER = "https://ecolemax-sycheikhcorp.koyeb.app"
+POLLINATIONS_REFERER = "https://ecolemax-flask-sycheikhcorp.koyeb.app"
 
 # ─────────────────────────────────────────────
 # Base de données

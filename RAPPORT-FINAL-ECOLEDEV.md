@@ -8,10 +8,10 @@
 
 | Service | URL | Statut |
 |---------|-----|--------|
-| **Site** | https://ecolemax-sycheikhcorp.koyeb.app | ✅ HTTP 200 |
-| **Dashboard admin** | https://ecolemax-sycheikhcorp.koyeb.app/dashboard | ✅ HTTP 200 |
-| **App élève** | https://ecolemax-sycheikhcorp.koyeb.app/app.html | ✅ HTTP 200 |
-| **APK Android** | https://ecolemax-sycheikhcorp.koyeb.app/EcoleMax.apk | ✅ 91 435 bytes, signé |
+| **Site** | https://ecolemax-flask-sycheikhcorp.koyeb.app | ✅ HTTP 200 |
+| **Dashboard admin** | https://ecolemax-flask-sycheikhcorp.koyeb.app/dashboard | ✅ HTTP 200 |
+| **App élève** | https://ecolemax-flask-sycheikhcorp.koyeb.app/app.html | ✅ HTTP 200 |
+| **APK Android** | https://ecolemax-flask-sycheikhcorp.koyeb.app/EcoleMax.apk | ✅ 91 435 bytes, signé |
 
 **Cloudflare retiré** ✅ — Déploiement uniquement via GitHub + Render
 
@@ -21,7 +21,7 @@
 
 | Service | Identifiant |
 |---------|-------------|
-| **Dashboard** | https://ecolemax-sycheikhcorp.koyeb.app/dashboard |
+| **Dashboard** | https://ecolemax-flask-sycheikhcorp.koyeb.app/dashboard |
 | **Mot de passe admin** | `ecolemax2026` |
 | **Email contact** | sycheikhcorp@gmail.com |
 | **Téléphone** | +221 767 283 959 |
@@ -127,7 +127,7 @@
 
 ### Render
 - **Service** : `srv-dbep4urrjlhs738du0f0`
-- **URL** : https://ecolemax-sycheikhcorp.koyeb.app
+- **URL** : https://ecolemax-flask-sycheikhcorp.koyeb.app
 - **Plan** : free
 - **Région** : oregon
 - **Runtime** : Python 3.12
@@ -144,8 +144,8 @@
 - **Taille** : 91 435 bytes
 - **Signature** : v1+v2+v3 ✅
 - **Compatibilité** : TOUS Android (minSdk=1)
-- **Chargement** : WebView → https://ecolemax-sycheikhcorp.koyeb.app
-- **URL** : https://ecolemax-sycheikhcorp.koyeb.app/EcoleMax.apk
+- **Chargement** : WebView → https://ecolemax-flask-sycheikhcorp.koyeb.app
+- **URL** : https://ecolemax-flask-sycheikhcorp.koyeb.app/EcoleMax.apk
 - **Installation** : Télécharger → Installer → Ouvrir → Créer compte
 
 ---
@@ -172,14 +172,14 @@
 ## 9. PROTOCOLE TEST 50 ÉLÈVES
 
 ### Pour chaque élève :
-1. Télécharger APK : https://ecolemax-sycheikhcorp.koyeb.app/EcoleMax.apk
+1. Télécharger APK : https://ecolemax-flask-sycheikhcorp.koyeb.app/EcoleMax.apk
 2. Installer sur Android
 3. Ouvrir l'app → créer compte (pseudo + mot de passe)
 4. Se connecter
 5. Accéder aux exercices, quiz, IA
 
 ### Pour l'admin :
-1. Ouvrir : https://ecolemax-sycheikhcorp.koyeb.app/dashboard
+1. Ouvrir : https://ecolemax-flask-sycheikhcorp.koyeb.app/dashboard
 2. Mot de passe : `ecolemax2026`
 3. Vérifier liste des inscriptions
 4. Consulter statistiques et activités
