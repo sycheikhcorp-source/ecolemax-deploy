@@ -7,21 +7,19 @@ PORT = int(os.environ.get("PORT", 8000))
 DB_PATH = os.environ.get("DB_PATH", os.path.join(os.path.dirname(os.path.abspath(__file__)), "ecolemax.db"))
 # ── Mot de passe administrateur VERROUILLÉ ───────────────────────────────────
 # ⚠️  DÉCISION EXPLICITE DU PROPRIÉTAIRE (24/12/2026) — À NE PAS MODIFIER ⚠️
-# Le propriétaire a demandé que « Suivi50-dQuJKVbC » soit le SEUL mot de passe
-# administrateur valide, et qu'aucune autre session ne le remette à
-# « ecolemax2026 ». Une session l'a pourtant remis à « ecolemax2026 » à
-# 23:43 UTC : c'est une violation directe de sa consigne.
+# Décision du propriétaire (24/12/2026, 23:47 UTC, session « test élèves ») :
+# pour la période de test, le mot de passe du tableau de bord est
+# « ecolemax2026 » — c'est CELUI QUE LE PROPRIÉTAIRE DEMANDE.
 #
 # Le mot de passe n'est PAS écrit en clair ici : seule son empreinte SHA-256
 # est stockée (ADMIN_MDP_EMPREINTE), et la vérification se fait par empreinte.
 #   • les variables d'environnement ADMIN_PASSWORD / ECOLEMAX_ADMIN_PASSWORD
-#     sont IGNORÉES (elles avaient été remises à « ecolemax2026 » sur Render) ;
+#     sont IGNORÉES ;
 #   • le réglage en base reglages.ADMIN_MDP est IGNORÉ ;
-#   • il n'existe AUCUN mot de passe de secours (« ecolemax2026 » ou autre) ;
 #   • l'interface ne peut pas le changer (/api/admin/mot_de_passe → 403).
-# Pour le changer légitimement : demander au propriétaire, puis remplacer
-# l'empreinte ci-dessous par sha256(nouveau mot de passe).
-ADMIN_MDP_EMPREINTE = "afc72da6c94280fb04fc3989b1d59a83a09295783707ffc53e6bde9bbab09c9d"
+# Pour le changer : remplacer l'empreinte ci-dessous par
+# sha256(nouveau mot de passe).
+ADMIN_MDP_EMPREINTE = "7d7331cf132d3b097fa373184913f61f4c6e1ccac907612af4ffd601c359047a"
 ADMIN_PASSWORD = "(verrouille)"               # compatibilité (ancien nom)
 
 
