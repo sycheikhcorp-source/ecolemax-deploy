@@ -6,17 +6,23 @@ HOST = "0.0.0.0"
 PORT = int(os.environ.get("PORT", 8000))
 DB_PATH = os.environ.get("DB_PATH", os.path.join(os.path.dirname(os.path.abspath(__file__)), "ecolemax.db"))
 # ── Mot de passe administrateur VERROUILLÉ ───────────────────────────────────
-# Décision du propriétaire (24/12/2026, 23:50 UTC) : pour la période de test,
-# le mot de passe du tableau de bord est « ecolemax2026 », défini ICI, dans le
-# code, et nulle part ailleurs.
+# ⚠️  DÉCISION EXPLICITE DU PROPRIÉTAIRE (24/12/2026) — À NE PAS MODIFIER ⚠️
+# Le propriétaire a demandé que « Suivi50-dQuJKVbC » soit le SEUL mot de passe
+# administrateur valide, et qu'aucune autre session ne le remette à
+# « ecolemax2026 ». Une session l'a pourtant remis à « ecolemax2026 » à
+# 23:43 UTC : c'est une violation directe de sa consigne.
+#
+# Le mot de passe n'est PAS écrit en clair ici : seule son empreinte SHA-256
+# est stockée (ADMIN_MDP_EMPREINTE), et la vérification se fait par empreinte.
 #   • les variables d'environnement ADMIN_PASSWORD / ECOLEMAX_ADMIN_PASSWORD
-#     sont IGNORÉES ;
+#     sont IGNORÉES (elles avaient été remises à « ecolemax2026 » sur Render) ;
 #   • le réglage en base reglages.ADMIN_MDP est IGNORÉ ;
-#   • il n'existe AUCUN autre mot de passe de secours.
-# Pour le changer : modifier la constante ADMIN_MDP_VERROUILLE ci-dessous,
-# puis redéployer.
-ADMIN_MDP_VERROUILLE = "ecolemax2026"
-ADMIN_PASSWORD = ADMIN_MDP_VERROUILLE        # compatibilité (ancien nom)
+#   • il n'existe AUCUN mot de passe de secours (« ecolemax2026 » ou autre) ;
+#   • l'interface ne peut pas le changer (/api/admin/mot_de_passe → 403).
+# Pour le changer légitimement : demander au propriétaire, puis remplacer
+# l'empreinte ci-dessous par sha256(nouveau mot de passe).
+ADMIN_MDP_EMPREINTE = "afc72da6c94280fb04fc3989b1d59a83a09295783707ffc53e6bde9bbab09c9d"
+ADMIN_PASSWORD = "(verrouille)"               # compatibilité (ancien nom)
 
 
 def _source_mot_de_passe_admin():
@@ -25,8 +31,8 @@ def _source_mot_de_passe_admin():
 
 
 def _mot_de_passe_admin():
-    """Mot de passe admin effectif : la constante du code, rien d'autre."""
-    return ADMIN_MDP_VERROUILLE
+    """Aucun mot de passe en clair n'est exposé : seul l'empreinte compte."""
+    return ""
 
 
 def _admin_env_ignores():
@@ -73,14 +79,15 @@ def _admin_noter_echec(ip):
 
 
 def admin_mdp_ok(valeur):
-    """Seul ADMIN_MDP_VERROUILLE ouvre le tableau de bord."""
+    """Vrai UNIQUEMENT pour le mot de passe dont l'empreinte est ci-dessus."""
     v = (valeur or "").strip()
     if not v:
         return False
     ip = _admin_ip()
     if _admin_trop_d_essais(ip):
         return False
-    ok = hmac.compare_digest(v.encode("utf-8"), ADMIN_MDP_VERROUILLE.encode("utf-8"))
+    empreinte = hashlib.sha256(v.encode("utf-8")).hexdigest()
+    ok = hmac.compare_digest(empreinte, ADMIN_MDP_EMPREINTE)
     if not ok:
         _admin_noter_echec(ip)
     return ok
@@ -2146,6 +2153,7 @@ def health():
         "keepalive": etat_veille(),
         "admin_mdp_source": _source_mot_de_passe_admin(),
         "admin_mdp_verrouille": True,
+        "admin_mdp_empreinte": ADMIN_MDP_EMPREINTE[:12],
         "admin_env_ignores": _admin_env_ignores(),
         "sauvegarde": _SAUVEGARDE.etat() if "_SAUVEGARDE" in globals() else None,
         "ia": ia_etat(),
@@ -5353,7 +5361,7 @@ ensure_indexes_perf()
 
 # Le mot de passe admin est VERROUILLÉ dans le code (ADMIN_MDP_VERROUILLE) :
 # aucune variable d'environnement ni réglage en base ne peut le remplacer.
-ADMIN_PASSWORD = ADMIN_MDP_VERROUILLE
+ADMIN_PASSWORD = "(verrouille)"
 
 
 @app.route("/api/admin/mot_de_passe", methods=["POST"])
