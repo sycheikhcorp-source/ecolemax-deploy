@@ -19,9 +19,9 @@ function fmtIA(t){
 function addMsg(text,who,src){const m=document.getElementById("chatMsgs");const d=document.createElement("div");d.className="msg "+(who==="user"?"user":"bot");const corps=who==="user"?escH(text).replace(/\n/g,"<br>"):fmtIA(text);d.innerHTML=(who==="bot"&&src?corps+`<span class="src">📡 ${escH(src)}</span>`:corps);m.appendChild(d);m.scrollTop=m.scrollHeight;}let CHAT_PHOTO="";let CHAT_PHOTO_SRC="";function onChatPhotoSelected(e){const file=e.target.files[0];if(!file)return;if(file.size>6*1024*1024){addMsg("⚠️ Photo trop lourde (max 6 Mo). Reprends-la ou choisis-en une plus légère.","bot");e.target.value="";return;}const reader=new FileReader();reader.onload=ev=>{CHAT_PHOTO_SRC=ev.target.result;CHAT_PHOTO=String(ev.target.result).split(",")[1]||"";const box=document.getElementById("chatPhotoPreview");if(box){box.style.display="flex";box.innerHTML='<img src="'+CHAT_PHOTO_SRC+'" alt="photo"><span>Photo jointe ✔ — écris ta question puis envoie</span><button class="x" onclick="clearChatPhoto()" title="Retirer">✕</button>';}};reader.readAsDataURL(file);e.target.value="";}function clearChatPhoto(){CHAT_PHOTO="";CHAT_PHOTO_SRC="";const box=document.getElementById("chatPhotoPreview");if(box){box.style.display="none";box.innerHTML="";}}let IA_ESSAI=0;
 function _iaDemander(body,loading){
   fetch(API+"/api/ai/ask",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+TOKEN},body:JSON.stringify(body)}).then(r=>r.json()).then(d=>{
-    if(d.occupe && IA_ESSAI<3){
+    if(d.occupe && IA_ESSAI<5){
       IA_ESSAI++;
-      loading.textContent="⏳ L'IA est très sollicitée — nouvelle tentative automatique ("+IA_ESSAI+"/3)…";
+      loading.textContent="⏳ L'IA est très sollicitée — nouvelle tentative automatique ("+IA_ESSAI+"/5)…";
       setTimeout(()=>_iaDemander(body,loading),6000);
       return;
     }

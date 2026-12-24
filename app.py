@@ -685,7 +685,15 @@ def _github_models_call(prompt, max_tokens=700, temperature=0.4, timeout=25, sys
             req.add_header("Accept", "application/vnd.github+json")
             req.add_header("User-Agent", UA_NAVIGATEUR)
             with urllib.request.urlopen(req, timeout=timeout) as resp:
-                d = json.loads(resp.read().decode())
+                brut = resp.read().decode("utf-8", "replace")
+            try:
+                d = json.loads(brut)
+            except Exception:
+                # Réponse HTML/texte (jeton sans le droit « models ») → on arrête
+                # d'insister 10 minutes, sans pénaliser les élèves.
+                _GH_KO_UNTIL = time.time() + 600
+                _GH_STATS["err"] += 1
+                return False, "", "GitHubModels-reponse-invalide"
             txt = (d.get("choices") or [{}])[0].get("message", {}).get("content", "").strip()
             if txt:
                 _GH_COOLDOWN.pop(modele, None)
@@ -932,8 +940,22 @@ _AI_MEM_MAX = 3000
 _AI_TTL = 7 * 24 * 3600
 
 
+def _norm_cle_cache(texte):
+    """Normalise une question : deux formulations très proches
+    (« Combien font 2 + 2 ? » / « combien font 2+2 ») partagent le cache."""
+    t = (texte or "").lower()
+    for a, b in (("à", "a"), ("â", "a"), ("ä", "a"), ("é", "e"), ("è", "e"), ("ê", "e"),
+                 ("ë", "e"), ("î", "i"), ("ï", "i"), ("ô", "o"), ("ö", "o"), ("ù", "u"),
+                 ("û", "u"), ("ü", "u"), ("ç", "c"), ("œ", "oe"), ("’", "'")):
+        t = t.replace(a, b)
+    t = re.sub(r"[^a-z0-9+*/=<>^' ]+", " ", t)
+    t = re.sub(r"\s*([+*/=<>^])\s*", r"\1", t)
+    t = re.sub(r"\s+", " ", t).strip()
+    return t
+
+
 def _ai_cache_key(kind, texte, langue="", niveau=""):
-    raw = "%s|%s|%s|%s" % (kind, (texte or "").strip().lower(), langue, niveau)
+    raw = "%s|%s|%s|%s" % (kind, _norm_cle_cache(texte), langue, niveau)
     return _hashlib.sha1(raw.encode("utf-8")).hexdigest()
 
 
@@ -3339,7 +3361,7 @@ def _sonde_gemini_modele(modele, timeout=15):
         return {"ok": True, "ms": int((time.time() - t0) * 1000), "sortie": txt[:40]}
     except urllib.error.HTTPError as e:
         return {"ok": False, "code": e.code, "ms": int((time.time() - t0) * 1000),
-                "erreur": e.read().decode()[:140]}
+                "erreur": e.read().decode()[:400]}
     except Exception as e:
         return {"ok": False, "ms": int((time.time() - t0) * 1000),
                 "erreur": type(e).__name__ + ": " + str(e)[:100]}
@@ -3360,12 +3382,18 @@ def _sonde_github_modele(modele, timeout=20):
         req.add_header("Accept", "application/vnd.github+json")
         req.add_header("User-Agent", UA_NAVIGATEUR)
         with urllib.request.urlopen(req, timeout=timeout) as r:
-            d = json.loads(r.read().decode())
+            ct = (r.headers.get("Content-Type") or "")
+            brut = r.read().decode("utf-8", "replace")
+        try:
+            d = json.loads(brut)
+        except Exception:
+            return {"ok": False, "ms": int((time.time() - t0) * 1000),
+                    "content_type": ct, "brut": brut[:200]}
         txt = (d.get("choices") or [{}])[0].get("message", {}).get("content", "").strip()
         return {"ok": bool(txt), "ms": int((time.time() - t0) * 1000), "sortie": txt[:40]}
     except urllib.error.HTTPError as e:
         return {"ok": False, "code": e.code, "ms": int((time.time() - t0) * 1000),
-                "erreur": e.read().decode()[:140]}
+                "erreur": e.read().decode()[:300]}
     except Exception as e:
         return {"ok": False, "ms": int((time.time() - t0) * 1000),
                 "erreur": type(e).__name__ + ": " + str(e)[:100]}
