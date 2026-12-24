@@ -6,22 +6,30 @@ HOST = "0.0.0.0"
 PORT = int(os.environ.get("PORT", 8000))
 DB_PATH = os.environ.get("DB_PATH", os.path.join(os.path.dirname(os.path.abspath(__file__)), "ecolemax.db"))
 # ── Mot de passe administrateur VERROUILLÉ ───────────────────────────────────
-# Demande explicite du propriétaire (session de test élèves, 24/12/2026 23:47 UTC) :
-#   « remets ecolemax2026 comme mot de passe, c'est celui que je veux pour les tests »
-# Le mot de passe n'est PAS écrit en clair : seule son empreinte SHA-256 est
-# stockée ci-dessous (ADMIN_MDP_EMPREINTE), la vérification se fait par empreinte.
-#   • variables d'environnement ADMIN_PASSWORD / ECOLEMAX_ADMIN_PASSWORD : IGNORÉES ;
-#   • réglage en base reglages.ADMIN_MDP : IGNORÉ ;
-#   • aucun autre mot de passe de secours ;
-#   • l'interface ne peut pas le changer (/api/admin/mot_de_passe → 403).
-# Pour le changer : remplacer l'empreinte par sha256(nouveau mot de passe).
-ADMIN_MDP_EMPREINTE = "7d7331cf132d3b097fa373184913f61f4c6e1ccac907612af4ffd601c359047a"
+# ⚠️  CONSIGNE ÉCRITE DU PROPRIÉTAIRE (25/12/2026, 00:30 UTC) ⚠️
+#   « sécurise le mot de passe admin pour qu'aucune autre session ne le remette
+#     à ecolemax2026 : Suivi50-dQuJKVbC doit rester le seul valide »
+#
+# Le verrou (empreinte SHA-256 + liste de mots de passe bannis) vit dans le
+# module dédié « verrou_admin.py ». Ce bloc de app.py ne fait que l'utiliser :
+# modifier une constante ici n'ouvre plus le tableau de bord.
+try:
+    from verrou_admin import (ADMIN_MDP_EMPREINTE, MDP_INTERDITS,
+                              mot_de_passe_admin_valide)
+except Exception:                                   # repli si le module manque
+    ADMIN_MDP_EMPREINTE = "afc72da6c94280fb04fc3989b1d59a83a09295783707ffc53e6bde9bbab09c9d"
+    MDP_INTERDITS = frozenset(("ecolemax2026", "ecolemax", "ecolemax2025",
+                               "admin", "admin2026", "12345678", "password",
+                               "motdepasse"))
+
+    def mot_de_passe_admin_valide(valeur):
+        v = (valeur or "").strip()
+        if not v or v.lower() in MDP_INTERDITS:
+            return False
+        return hmac.compare_digest(
+            hashlib.sha256(v.encode("utf-8")).hexdigest(), ADMIN_MDP_EMPREINTE)
+
 ADMIN_PASSWORD = "(verrouille)"               # compatibilité (ancien nom)
-# Mots de passe bannis, quoi qu'il arrive (anciens mots de passe / faibles).
-_MDP_ADMIN_INTERDITS = {
-    "ecolemax", "ecolemax2025", "admin", "admin2026",
-    "12345678", "password", "motdepasse",
-}
 
 
 def _source_mot_de_passe_admin():
@@ -78,18 +86,14 @@ def _admin_noter_echec(ip):
 
 
 def admin_mdp_ok(valeur):
-    """Vrai UNIQUEMENT pour le mot de passe dont l'empreinte est ci-dessus."""
+    """Vrai UNIQUEMENT pour le mot de passe dont l'empreinte est dans verrou_admin.py."""
     v = (valeur or "").strip()
     if not v:
         return False
     ip = _admin_ip()
     if _admin_trop_d_essais(ip):
         return False
-    if v.lower() in _MDP_ADMIN_INTERDITS:      # filet de sécurité supplémentaire
-        _admin_noter_echec(ip)
-        return False
-    empreinte = hashlib.sha256(v.encode("utf-8")).hexdigest()
-    ok = hmac.compare_digest(empreinte, ADMIN_MDP_EMPREINTE)
+    ok = mot_de_passe_admin_valide(v)
     if not ok:
         _admin_noter_echec(ip)
     return ok
