@@ -2836,6 +2836,7 @@ def api_admin_abonnement_reject():
         c.close()
         return jsonify({"erreur":"Abonnement introuvable"}), 404
     c.execute("UPDATE abonnements SET statut='refuse' WHERE id=?", (aid,))
+    c.execute("UPDATE paiements SET statut='refuse' WHERE abonnement_id=? AND statut='en_attente'", (aid,))
     c.execute("INSERT INTO notifications (user_id,titre,message,type,lu,date) VALUES (?,?,?,?,?,?)",
               (a["user_id"], "Abonnement refusé", motif, "system", 0, now()))
     c.commit()
@@ -2880,13 +2881,29 @@ def api_admin_abonnement_confirmer_id():
     debut = datetime.datetime.now().isoformat()
     expire = (datetime.datetime.now() + datetime.timedelta(days=jours)).isoformat()
     c.execute("UPDATE abonnements SET statut='actif', debut=?, expire=? WHERE id=?", (debut, expire, aid))
+    # Le ou les paiements rattachés passent aussi en « payé » : l'onglet Paiements
+    # du tableau de bord restait sinon sur « en attente » après l'activation.
+    paiements_lies = c.execute(
+        "SELECT id, reference, method, montant FROM paiements WHERE abonnement_id=? AND statut='en_attente'",
+        (aid,)).fetchall()
+    if paiements_lies:
+        c.execute("UPDATE paiements SET statut='success', confirmed_at=? WHERE abonnement_id=? AND statut='en_attente'",
+                  (now(), aid))
     c.execute("INSERT INTO notifications (user_id,titre,message,type,lu,date) VALUES (?,?,?,?,?,?)",
               (a["user_id"], "Abonnement activé",
                "Ton abonnement est actif jusqu'au " + expire[:10] + ". Bon apprentissage !", "system", 0, now()))
     c.commit()
     c.close()
-    log_sec(1, "admin_action", "Abonnement %s confirmé" % str(aid))
-    return jsonify({"ok":True, "message":"Abonnement activé", "expire":expire})
+    _refs = ", ".join(str(_p["reference"]) for _p in paiements_lies)
+    log_sec(1, "admin_action", "Abonnement %s activé — %s, %s FCFA%s" % (
+        str(aid), a["plan_code"], int(a["montant"] or 0),
+        (" (réf " + _refs + ")") if _refs else ""))
+    for _p in paiements_lies:
+        log_sec(a["user_id"], "paiement_confirm",
+                "%s — %s, %s FCFA : paiement validé par l'administrateur" % (
+                    _p["reference"], _p["method"], _p["montant"]))
+    return jsonify({"ok":True, "message":"Abonnement activé", "expire":expire,
+                    "paiements_confirmes": [dict(p) for p in paiements_lies]})
 
 
 @app.route("/api/admin/abonnement/create", methods=["POST"])
@@ -3750,8 +3767,8 @@ def api_admin_live():
         "inscrits_24h":  g("SELECT COUNT(*) FROM users WHERE datetime(created_at) >= datetime('now','-1 day')"),
         "inscrits_7j":   g("SELECT COUNT(*) FROM users WHERE datetime(created_at) >= datetime('now','-7 day')"),
         "bloques":       g("SELECT COUNT(*) FROM users WHERE role='bloque'"),
-        "revenus":       g("SELECT COALESCE(SUM(montant),0) FROM paiements WHERE statut='confirme'"),
-        "revenus_mois":  g("SELECT COALESCE(SUM(montant),0) FROM paiements WHERE statut='confirme' AND strftime('%Y-%m',created_at)=strftime('%Y-%m','now')"),
+        "revenus":       g("SELECT COALESCE(SUM(montant),0) FROM paiements WHERE statut IN ('success','confirme')"),
+        "revenus_mois":  g("SELECT COALESCE(SUM(montant),0) FROM paiements WHERE statut IN ('success','confirme') AND strftime('%Y-%m',created_at)=strftime('%Y-%m','now')"),
         "quiz_joues":    g("SELECT COUNT(*) FROM quiz_resultats"),
         "supports_ouverts": g("SELECT COUNT(*) FROM supports"),
     }

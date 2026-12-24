@@ -15,3 +15,4 @@ sauvegarde/etat.json
 sauvegarde/*.enc
 sauvegarde/.jeton
 rapport_verif_live.json
+rapport_paiements.json
