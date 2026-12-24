@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """ÉcoleMax — Serveur Flask + Gunicorn (production stable)"""
-import os, json, re, base64, hashlib, datetime, secrets, sqlite3, urllib.request, urllib.error, urllib.parse, time, threading, hmac, random
+import os, json, re, base64, hashlib, gzip, datetime, secrets, sqlite3, urllib.request, urllib.error, urllib.parse, time, threading, hmac, random
 
 HOST = "0.0.0.0"
 PORT = int(os.environ.get("PORT", 8000))
@@ -986,7 +986,34 @@ def db():
     conn.execute("PRAGMA journal_mode=WAL")
     conn.execute("PRAGMA synchronous=NORMAL")
     conn.execute("PRAGMA busy_timeout=30000")
+    try:
+        conn.execute("PRAGMA cache_size=-12000")   # ~12 Mo de cache par connexion
+        conn.execute("PRAGMA temp_store=MEMORY")
+    except Exception:
+        pass
     return conn
+
+
+_COMPTEURS_CACHE = {}
+_COMPTEURS_LOCK = threading.Lock()
+
+
+def _compte_table(table, ttl=120):
+    """COUNT(*) mis en cache (les tables exercises/quiz/cours bougent rarement)."""
+    a = time.time()
+    with _COMPTEURS_LOCK:
+        e = _COMPTEURS_CACHE.get(table)
+        if e and (a - e[0]) < ttl:
+            return e[1]
+    try:
+        c = db()
+        n = c.execute("SELECT COUNT(*) FROM " + table).fetchone()[0]
+        c.close()
+    except Exception:
+        n = 0
+    with _COMPTEURS_LOCK:
+        _COMPTEURS_CACHE[table] = (a, n)
+    return n
 
 
 # ─── Réglages modifiables depuis le tableau de bord (clés API, e-mail) ───
@@ -1089,9 +1116,12 @@ def init_db():
     plans = [
         ("gratuit","Essai gratuit 48 H",0.0,2,999999,1,"Essai 48 h : IA illimitee · 1 photo · tout debloque","unique",1),
         ("3jours","Pack 3 Jours",250.0,3,15,1,"3 jours · 15 questions IA/jour · 1 photo/jour","unique",1),
+        ("test_10j","Test 10 jours",500.0,10,999999,1,"10 jours · IA illimitée · accès complet","unique",1),
         ("1semaine","Pack 1 Semaine",500.0,7,30,2,"7 jours · 30 questions IA/jour · 2 photos/jour","unique",1),
         ("2semaines","Pack 2 Semaines",1000.0,14,50,3,"14 jours · 50 questions IA/jour · 3 photos/jour","unique",1),
+        ("mensuel","Mensuel",1500.0,30,999999,2,"30 jours · IA illimitée · accès complet","mensuel",1),
         ("1mois","Pack 1 Mois",2000.0,30,100,5,"30 jours · 100 questions IA/jour · 5 photos/jour","unique",1),
+        ("trimestriel","Trimestriel",3000.0,90,999999,3,"90 jours · IA illimitée · accès complet","trimestriel",1),
         ("bac","Pack BAC",3000.0,90,200,10,"90 jours · 200 questions IA/jour · 10 photos/jour · tous niveaux","unique",1),
         ("annuel","Pack Annuel",10000.0,365,500,30,"1 an · 500 questions IA/jour · 30 photos/jour · tous niveaux","mensuel",10),
     ]
@@ -1104,15 +1134,8 @@ def init_db():
         c.execute("UPDATE plans SET nom=?,prix=?,duree_jours=?,limite_ia_jour=?,photo_jour=?,"
                   "description=?,paiement_tranche=?,nb_tranches=? WHERE code=?",
                   (p[1], p[2], p[3], p[4], p[5], p[6], p[7], p[8], p[0]))
-    # Anciens plans retirés du catalogue : on réoriente les abonnements
-    # existants vers le plan équivalent avant de supprimer la ligne.
-    for _vieux, _remplacant in (("test_10j", "1semaine"), ("mensuel", "1mois"),
-                                ("trimestriel", "bac")):
-        try:
-            c.execute("UPDATE abonnements SET plan_code=? WHERE plan_code=?", (_remplacant, _vieux))
-            c.execute("DELETE FROM plans WHERE code=?", (_vieux,))
-        except Exception:
-            pass
+    # Les 10 plans du catalogue (dont test_10j, mensuel et trimestriel) sont
+    # désormais tous actifs : plus aucune suppression automatique.
 
     sujets = [
         ("math","Mathématiques","Algèbre, géométrie, probabilités",1),
@@ -1910,6 +1933,40 @@ def get_user_by_token(req):
 # ============================================================
 #  CORS — indispensable pour l'APK (origine file:// → "null")
 # ============================================================
+_MIMES_COMPRESSIBLES = ("text/", "application/javascript", "application/json",
+                        "application/manifest+json", "image/svg+xml", "application/xml")
+
+
+@app.after_request
+def _perf_gzip(resp):
+    """Compresse les réponses texte (HTML, JS, JSON) : pages 3 à 6 fois plus légères."""
+    try:
+        if resp.status_code >= 400 or resp.direct_passthrough:
+            return resp
+        if resp.headers.get("Content-Encoding") or request.method == "HEAD":
+            return resp
+        if "gzip" not in (request.headers.get("Accept-Encoding") or "").lower():
+            return resp
+        ct = (resp.headers.get("Content-Type") or "").lower()
+        if not ct.startswith(_MIMES_COMPRESSIBLES):
+            return resp
+        data = resp.get_data()
+        if len(data) < 700:
+            return resp
+        comp = gzip.compress(data, compresslevel=6)
+        if len(comp) >= len(data):
+            return resp
+        resp.set_data(comp)
+        resp.headers["Content-Encoding"] = "gzip"
+        resp.headers["Content-Length"] = str(len(comp))
+        varier = resp.headers.get("Vary", "")
+        if "Accept-Encoding" not in varier:
+            resp.headers["Vary"] = (varier + ", Accept-Encoding").strip(", ")
+    except Exception:
+        pass
+    return resp
+
+
 @app.after_request
 def _add_cors(resp):
     # Les en-tetes reellement demandes par le navigateur/WebView sont renvoyes
@@ -2081,11 +2138,19 @@ def static_files(filename):
                 "json": "application/json", "webmanifest": "application/manifest+json",
                 "woff": "font/woff", "woff2": "font/woff2", "ttf": "font/ttf",
             }.get(ext, "application/octet-stream")
-            rep = send_file(fp, mimetype=mime)
+            rep = send_file(fp, mimetype=mime, conditional=True)
+            v = (request.args.get("v") or "").strip()
             if ext in ("js", "css"):
-                # Anti-cache : le navigateur revalide toujours le script/la feuille de style
-                rep.headers["Cache-Control"] = "no-cache, must-revalidate, max-age=0"
+                if v and v == CACHE_TAG:
+                    # URL versionnée (?v=cache_tag) : contenu immuable -> cache long
+                    rep.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+                else:
+                    rep.headers["Cache-Control"] = "no-cache, must-revalidate, max-age=0"
                 rep.headers["X-EcoleMax-Cache"] = CACHE_TAG
+            elif ext in ("png", "jpg", "jpeg", "svg", "ico", "woff", "woff2", "ttf", "webp"):
+                rep.headers["Cache-Control"] = "public, max-age=604800, stale-while-revalidate=86400"
+            elif ext in ("html", "htm"):
+                rep.headers["Cache-Control"] = "public, max-age=60, must-revalidate"
             return rep
     return Response("404 Not Found", status=404)
 
@@ -2143,11 +2208,15 @@ def api_version():
     return jsonify({"version": VERSION_APP, "build": BUILD_APP, "cache_tag": CACHE_TAG})
 
 
-def serve_html(filename):
-    """Sert un fichier HTML avec le bon Content-Type et injecte l'URL API."""
+_HTML_CACHE = {}
+_HTML_LOCK = threading.Lock()
+
+
+def _construire_html(filename):
+    """Construit le HTML final (injection API, anti-cache, version des scripts)."""
     fp = os.path.join(PROJET_DIR, filename)
     if not os.path.isfile(fp):
-        return Response("404 Not Found", status=404, mimetype="text/html")
+        return None
     with open(fp, "r", encoding="utf-8") as f:
         content = f.read()
     # Garde-fou domaine : toute adresse *.koyeb.app renvoie 404 (aucun service actif)
@@ -2202,13 +2271,43 @@ def serve_html(filename):
             content = content.replace("</head>", "  " + _SCRIPT_ANTI_CACHE + "\n</head>", 1)
         else:
             content = _SCRIPT_ANTI_CACHE + "\n" + content
-    resp = Response(content, mimetype="text/html; charset=utf-8")
-    resp.headers["Cache-Control"] = "no-cache, no-store, must-revalidate, max-age=0"
-    resp.headers["Pragma"] = "no-cache"
-    resp.headers["Expires"] = "0"
-    resp.headers["X-Content-Type-Options"] = "nosniff"
-    resp.headers["X-EcoleMax-Cache"] = CACHE_TAG
-    return resp
+    return content
+
+
+def serve_html(filename):
+    """Sert une page HTML : contenu mis en cache mémoire, ETag et 304."""
+    fp = os.path.join(PROJET_DIR, filename)
+    try:
+        st = os.stat(fp)
+    except OSError:
+        return Response("404 Not Found", status=404, mimetype="text/html")
+    cle = (filename, st.st_mtime_ns, st.st_size, request.host, request.scheme, CACHE_TAG)
+    with _HTML_LOCK:
+        entree = _HTML_CACHE.get(cle)
+    if entree is None:
+        contenu = _construire_html(filename)
+        if contenu is None:
+            return Response("404 Not Found", status=404, mimetype="text/html")
+        etag = '"%s"' % hashlib.sha1(contenu.encode("utf-8", "ignore")).hexdigest()[:20]
+        entree = (contenu, etag)
+        with _HTML_LOCK:
+            if len(_HTML_CACHE) > 40:
+                _HTML_CACHE.clear()
+            _HTML_CACHE[cle] = entree
+    contenu, etag = entree
+    inm = (request.headers.get("If-None-Match") or "").strip()
+    if inm and inm in (etag, "W/" + etag):
+        rep = Response(status=304)
+        rep.headers["ETag"] = etag
+        rep.headers["Cache-Control"] = "public, max-age=60, must-revalidate"
+        rep.headers["X-EcoleMax-Cache"] = CACHE_TAG
+        return rep
+    rep = Response(contenu, mimetype="text/html; charset=utf-8")
+    rep.headers["ETag"] = etag
+    rep.headers["Cache-Control"] = "public, max-age=60, must-revalidate"
+    rep.headers["X-Content-Type-Options"] = "nosniff"
+    rep.headers["X-EcoleMax-Cache"] = CACHE_TAG
+    return rep
 
 @app.route("/api/plans")
 def api_plans():
@@ -2223,14 +2322,18 @@ def api_plans():
         plans.append(_plan_json(r))
     plans.sort(key=lambda p: (0 if p["code"] == "gratuit" else 1,
                               ordre.get(p["code"], 99), p["prix"] or 0))
-    return jsonify(plans)
+    rep = jsonify(plans)
+    rep.headers["Cache-Control"] = "public, max-age=300, stale-while-revalidate=600"
+    return rep
 
 @app.route("/api/subjects")
 def api_subjects():
     c = db()
     rows = c.execute("SELECT * FROM sujets ORDER BY ordre").fetchall()
     c.close()
-    return jsonify([dict(r) for r in rows])
+    rep = jsonify([dict(r) for r in rows])
+    rep.headers["Cache-Control"] = "public, max-age=600, stale-while-revalidate=1200"
+    return rep
 
 @app.route("/api/content")
 def api_content():
@@ -2238,11 +2341,13 @@ def api_content():
     sujets = c.execute("SELECT * FROM sujets ORDER BY ordre").fetchall()
     cours = c.execute("SELECT * FROM cours ORDER BY sujet_code, titre").fetchall()
     c.close()
-    return jsonify({"sujets":[dict(s) for s in sujets], "cours":[dict(c) for c in cours]})
+    rep = jsonify({"sujets":[dict(s) for s in sujets], "cours":[dict(c) for c in cours]})
+    rep.headers["Cache-Control"] = "public, max-age=600, stale-while-revalidate=1200"
+    return rep
 
 @app.route("/api/languages")
 def api_languages():
-    return jsonify({"langues":[
+    rep = jsonify({"langues":[
         {"code":"fr","nom":"Français","emoji":"🇫🇷"},
         {"code":"en","nom":"Anglais","emoji":"🇬🇧"},
         {"code":"es","nom":"Espagnol","emoji":"🇪🇸"},
@@ -2254,6 +2359,8 @@ def api_languages():
         {"code":"ru","nom":"Russe","emoji":"🇷🇺"},
         {"code":"ja","nom":"Japonais","emoji":"🇯🇵"},
     ]})
+    rep.headers["Cache-Control"] = "public, max-age=3600"
+    return rep
 
 def _parse_options(question, options_json, reponse):
     """Retourne (question_nettoyee, liste_options, index_correct)."""
@@ -3151,7 +3258,7 @@ def api_admin_stats():
     total_users = c.execute("SELECT COUNT(*) FROM users").fetchone()[0]
     total_abos = c.execute("SELECT COUNT(*) FROM abonnements").fetchone()[0]
     total_pays = c.execute("SELECT COUNT(*) FROM paiements").fetchone()[0]
-    total_ex = c.execute("SELECT COUNT(*) FROM exercises").fetchone()[0]
+    total_ex = _compte_table("exercises")
     pays_attente = c.execute("SELECT COUNT(*) FROM paiements WHERE statut='en_attente'").fetchone()[0]
     c.close()
     return jsonify({"total_users":total_users,"total_abos":total_abos,"total_pays":total_pays,
@@ -3183,15 +3290,27 @@ def api_admin_users():
     if not admin_mdp_ok(request.headers.get("X-Admin-Password", "")):
         return jsonify({"erreur":"Non autorisé"}), 403
     c = db()
+    try:
+        limite = max(1, min(500, int(request.args.get("limit", 300))))
+    except Exception:
+        limite = 300
+    try:
+        offset = max(0, int(request.args.get("offset", 0)))
+    except Exception:
+        offset = 0
+    total = c.execute("SELECT COUNT(*) FROM users").fetchone()[0]
     rows = c.execute("""SELECT u.*, a.plan_code, COALESCE(p.nom, a.plan_code) AS plan_nom,
                                a.statut AS abo_statut, a.expire AS abo_expire
                         FROM users u
                         LEFT JOIN abonnements a ON a.id = (SELECT id FROM abonnements
                                                            WHERE user_id=u.id ORDER BY id DESC LIMIT 1)
                         LEFT JOIN plans p ON p.code = a.plan_code
-                        ORDER BY u.created_at DESC""").fetchall()
+                        ORDER BY u.created_at DESC LIMIT ? OFFSET ?""", (limite, offset)).fetchall()
     c.close()
-    return jsonify([_user_public(r) for r in rows])
+    rep = jsonify([_user_public(r) for r in rows])
+    rep.headers["X-Total-Count"] = str(total)
+    rep.headers["Cache-Control"] = "no-store"
+    return rep
 
 @app.route("/api/admin/user/<int:uid>/detail")
 def api_admin_user_detail(uid):
@@ -4323,9 +4442,9 @@ def api_admin_live():
         "abos_attente":  g("SELECT COUNT(*) FROM abonnements WHERE statut='en_attente'"),
         "total_pays":    g("SELECT COUNT(*) FROM paiements"),
         "pays_attente":  g("SELECT COUNT(*) FROM paiements WHERE statut='en_attente'"),
-        "total_ex":      g("SELECT COUNT(*) FROM exercises"),
-        "total_quiz":    g("SELECT COUNT(*) FROM quiz"),
-        "total_cours":   g("SELECT COUNT(*) FROM cours"),
+        "total_ex":      _compte_table("exercises"),
+        "total_quiz":    _compte_table("quiz"),
+        "total_cours":   _compte_table("cours"),
         "inscrits_24h":  g("SELECT COUNT(*) FROM users WHERE datetime(created_at) >= datetime('now','-1 day')"),
         "inscrits_7j":   g("SELECT COUNT(*) FROM users WHERE datetime(created_at) >= datetime('now','-7 day')"),
         "bloques":       g("SELECT COUNT(*) FROM users WHERE role='bloque'"),
@@ -4554,10 +4673,52 @@ def page_supprimer_compte():
     """Page exigée par Google Play : demande de suppression de compte."""
     return serve_html("supprimer-compte.html")
 
+_CATALOGUE_CACHE = {}
+
+
+def _gros_fichier_cache(fp, max_age=300):
+    """Sert un gros fichier statique : gzip pré-calculé en mémoire + ETag + 304."""
+    try:
+        st = os.stat(fp)
+    except OSError:
+        return Response("404 Not Found", status=404)
+    cle = (fp, st.st_mtime_ns, st.st_size)
+    with _HTML_LOCK:
+        e = _CATALOGUE_CACHE.get(cle)
+    if e is None:
+        try:
+            with open(fp, "rb") as f:
+                brut = f.read()
+        except OSError:
+            return Response("404 Not Found", status=404)
+        gz = gzip.compress(brut, compresslevel=6)
+        etag = '"%s"' % hashlib.sha1(brut).hexdigest()[:20]
+        e = (brut, gz, etag)
+        with _HTML_LOCK:
+            _CATALOGUE_CACHE.clear()
+            _CATALOGUE_CACHE[cle] = e
+    brut, gz, etag = e
+    inm = (request.headers.get("If-None-Match") or "").strip()
+    if inm and inm in (etag, "W/" + etag):
+        r = Response(status=304)
+        r.headers["ETag"] = etag
+        r.headers["Cache-Control"] = "public, max-age=%d" % max_age
+        return r
+    accepte = "gzip" in (request.headers.get("Accept-Encoding") or "").lower()
+    rep = Response(gz if accepte else brut, mimetype="text/html; charset=utf-8")
+    if accepte:
+        rep.headers["Content-Encoding"] = "gzip"
+    rep.headers["ETag"] = etag
+    rep.headers["Cache-Control"] = "public, max-age=%d" % max_age
+    rep.headers["Vary"] = "Accept-Encoding"
+    return rep
+
+
 @app.route('/catalogue')
 @app.route('/catalogue.html')
 def catalogue_page():
-    return send_file('catalogue-SYCHEIKHCORP.html')
+    return _gros_fichier_cache(os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                           'catalogue-SYCHEIKHCORP.html'))
 
 
 @app.route('/catalogue-partenaires')
@@ -4568,7 +4729,8 @@ def catalogue_partenaires_page():
 
 @app.route('/catalogue-SYCHEIKHCORP.html')
 def catalogue_page2():
-    return send_file('catalogue-SYCHEIKHCORP.html')
+    return _gros_fichier_cache(os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                           'catalogue-SYCHEIKHCORP.html'))
 
 # ─────────────────────────────────────────────────────────────────────────────
 #  TARIFS OFFICIELS · RENOUVELLEMENT · RAPPELS D'ABONNEMENT
@@ -4580,7 +4742,8 @@ def catalogue_page2():
 #           répercute partout.
 # ─────────────────────────────────────────────────────────────────────────────
 
-PLANS_ORDRE = ("gratuit", "3jours", "1semaine", "2semaines", "1mois", "bac", "annuel")
+PLANS_ORDRE = ("gratuit", "3jours", "test_10j", "1semaine", "2semaines", "mensuel",
+               "1mois", "trimestriel", "bac", "annuel")
 
 
 def _plan_json(r):
@@ -4902,9 +5065,40 @@ if os.environ.get("RAPPELS_AUTO", "1") != "0":
         pass
 
 
+def ensure_indexes_perf():
+    """Index manquants sur les tables chaudes (dashboard, fiches, listes)."""
+    try:
+        c = db()
+        for req in (
+            "CREATE INDEX IF NOT EXISTS idx_users_created ON users(created_at)",
+            "CREATE INDEX IF NOT EXISTS idx_users_canal ON users(canal)",
+            "CREATE INDEX IF NOT EXISTS idx_users_activite ON users(derniere_activite)",
+            "CREATE INDEX IF NOT EXISTS idx_users_role ON users(role)",
+            "CREATE INDEX IF NOT EXISTS idx_res_user ON results(user_id)",
+            "CREATE INDEX IF NOT EXISTS idx_res_user_correct ON results(user_id, correct)",
+            "CREATE INDEX IF NOT EXISTS idx_res_date ON results(date)",
+            "CREATE INDEX IF NOT EXISTS idx_pays_user ON paiements(user_id)",
+            "CREATE INDEX IF NOT EXISTS idx_pays_statut ON paiements(statut)",
+            "CREATE INDEX IF NOT EXISTS idx_abos_statut ON abonnements(statut)",
+            "CREATE INDEX IF NOT EXISTS idx_abos_user_id ON abonnements(user_id, id)",
+            "CREATE INDEX IF NOT EXISTS idx_logs_id ON logs_sec(id)",
+            "CREATE INDEX IF NOT EXISTS idx_notifs_lu ON notifications(user_id, lu)",
+            "CREATE INDEX IF NOT EXISTS idx_corr_date ON corrections(date)",
+        ):
+            try:
+                c.execute(req)
+            except Exception:
+                pass
+        c.commit()
+        c.close()
+    except Exception as e:
+        print("ensure_indexes_perf:", e)
+
+
 init_ai_cache()
 init_reglages()
 ensure_user_columns()
+ensure_indexes_perf()
 
 # Le mot de passe admin est recalculé une fois les réglages chargés : le
 # tableau de bord reste donc accessible avec « ecolemax2026 » (ou avec celui
@@ -4937,6 +5131,38 @@ def api_admin_mot_de_passe():
     ADMIN_PASSWORD = nouveau
     log_sec(1, "admin_action", "Mot de passe du tableau de bord modifié")
     return jsonify({"ok": True, "message": "Mot de passe du tableau de bord enregistré"})
+
+@app.route("/api/admin/bootstrap")
+def api_admin_bootstrap():
+    """Tout l'écran d'accueil du tableau de bord en UNE requête.
+
+    Remplace six appels séparés (live, journal, tarifs, échéances, réglages,
+    stats) : sur une petite instance Render, chaque aller-retour coûte ~0,6 s.
+    """
+    if not _admin_ok():
+        return jsonify({"erreur": "Non autorisé"}), 403
+    entetes = {"X-Admin-Password": request.headers.get("X-Admin-Password", "")}
+    sortie = {"ok": True, "serveur_time": now()}
+    avec = app.test_request_context
+    for cle, fonction, qs in (
+        ("live", api_admin_live, {}),
+        ("logs", api_admin_logs, {"n": "150"}),
+        ("plans", api_admin_plans, {}),
+        ("echeances", api_admin_abonnements_echeances, {}),
+        ("reglages", api_admin_reglages_get, {}),
+    ):
+        try:
+            with avec(headers=entetes, query_string=qs):
+                r = fonction()
+                sortie[cle] = r.get_json() if hasattr(r, "get_json") else None
+        except Exception as e:
+            try:
+                _journal_erreur("bootstrap:" + cle, str(e))
+            except Exception:
+                pass
+            sortie[cle] = None
+    return jsonify(sortie)
+
 
 if __name__ == "__main__":
     print("🟢 ÉcoleMax Flask → http://0.0.0.0:" + str(PORT))
