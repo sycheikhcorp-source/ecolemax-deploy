@@ -6,9 +6,9 @@
 
 | Élément | Valeur |
 |---|---|
-| Fichier | `EcoleMax.apk` (racine du dépôt) — copie d'archive : `projet/telechargements/EcoleMax-1.0.2.apk` |
-| Taille | 149 377 octets (146 Ko) |
-| SHA-256 | `00bd28b5390b8a4c10de0326ee3f7947d4dd575acf95c7152394bfee7b9b36b5` |
+| Fichier | `EcoleMax.apk` (racine) — copie d'archive : `projet/telechargements/EcoleMax-1.0.2.apk` — produit par `./gradlew :app:assembleRelease` dans `android-studio/` |
+| Taille | 145 315 octets (142 Ko) — fichier compilé par **Gradle / Android Studio** (`:app:assembleRelease`) |
+| SHA-256 | `7e8ab294619cf26ca2be3b3a1e14483abd6af4d47acb55e9f578386b29d8ca30` |
 | Lien public | https://ecolemax.onrender.com/EcoleMax.apk |
 
 ## Compatibilité (vérifiée avec `aapt2` + `apksigner`)
@@ -56,11 +56,28 @@ cd apk-build && bash construire-apk.sh   # aapt2 -> javac -> d8 -> zipalign -> a
 Le script `apk-build/construire-apk.sh` refait l'APK de bout en bout et réimprime les
 vérifications de signature et d'alignement.
 
+
+## Build Gradle vs build aapt2 (24/12/2026 — 12h45 UTC)
+
+L'APK publié sur `/EcoleMax.apk` est désormais celui **compilé par Gradle / Android Studio**
+(`android-studio/app/build/outputs/apk/release/app-release.apk`, 145 315 octets, SHA-256
+`7e8ab294…d8ca30`). Il remplace le build aapt2 précédent (149 377 octets, SHA-256 `00bd28b5…b9b36b5`),
+avec exactement le même contenu applicatif :
+
+| Contrôle | Résultat |
+|---|---|
+| Code Java | identique (`MainActivity.java` + `SystemBars.java`) |
+| Assets web (`assets/www/*`) | **identiques octet pour octet** (md5 comparés fichier par fichier) |
+| Métadonnées | `sn.ecolemax.app` · versionCode 3 · versionName 1.0.2 · minSdk 23 · targetSdk 36 |
+| Signature | v1 + v2 + v3 · clé ÉcoleMax `d032ac58…` (même clé → mise à jour sans désinstallation) |
+| Alignement ZIP | `zipalign -c 4` OK |
+| Icône adaptative | présente (`res/mipmap-anydpi-v26/ic_launcher.xml` → `res/BW.xml` après compilation) |
+
 ## Vérifications faites en ligne (24/12/2026, 11h45 UTC)
 
 | Contrôle | Résultat |
 |---|---|
-| `GET /EcoleMax.apk` | ✅ 200 · 149 377 octets · SHA-256 identique au fichier construit |
+| `GET /EcoleMax.apk` | ✅ 200 · 145 315 octets · SHA-256 identique au fichier construit par Gradle |
 | Signature du fichier **téléchargé depuis Render** | ✅ v1 + v2 + v3 · même clé (empreinte `d032ac58…`) |
 | Alignement du fichier téléchargé | ✅ `zipalign -c 4` |
 | Manifeste du fichier téléchargé | ✅ `sn.ecolemax.app` 1.0.2 (code 3) · minSdk 23 · targetSdk 36 |
