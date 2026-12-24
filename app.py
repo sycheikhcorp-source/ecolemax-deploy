@@ -1195,7 +1195,7 @@ def _image_mime(image_b64):
 
 
 def _gemini_vision(q, image_b64, max_tokens=OVH_AI_MAX_TOKENS, temperature=0.3,
-                  timeout=30, system=None):
+                  timeout=30, system=None, echeance=None):
     """Lecture d'image par Gemini (multimodal) : photo d'exercice, schéma, page de cours."""
     cle = cle_api("GEMINI_API_KEY")
     if not cle:
@@ -1216,6 +1216,8 @@ def _gemini_vision(q, image_b64, max_tokens=OVH_AI_MAX_TOKENS, temperature=0.3,
     }
     dernier = "Gemini-Vision"
     for modele in _gemini_modeles():
+        if echeance is not None and time.time() > echeance:
+            break
         url = ("https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent?key=%s"
                % (modele, cle))
         try:
@@ -1360,7 +1362,7 @@ def get_groq_vision(q, image_b64, silent=False):
                                      data=json.dumps(payload).encode(), method="POST")
         req.add_header("Content-Type", "application/json")
         req.add_header("Authorization", "Bearer " + cle_api("GROQ_API_KEY"))
-        with urllib.request.urlopen(req, timeout=OVH_AI_TIMEOUT) as resp:
+        with urllib.request.urlopen(req, timeout=25) as resp:
             result = json.loads(resp.read().decode())
             text = result["choices"][0]["message"]["content"].strip()
             if text:
@@ -1545,26 +1547,50 @@ def reponse_ia_vision(q, image_b64, plan=None):
     return {"reponse": "⚠️ IA vision indisponible momentanément. Veuillez réessayer.", "source": "Local", "succes": False}
 
 def reponse_ia_photo(question, image_b64, plan=None):
-    """Analyse d'une photo d'exercice. Essaie chaque moteur de vision dans l'ordre,
-    sans jamais lever d'exception (l'élève doit toujours obtenir une réponse)."""
+    """Analyse d'une photo d'exercice.
+
+    Ordre choisi pour la rapidité ET la fiabilité :
+      1. Groq Vision  (multimodal, rapide, clé déjà configurée)
+      2. Gemini Vision (multimodal, clé /etc/secrets)
+      3. OVH Qwen2.5-VL (gratuit, sans clé)
+    Chaque moteur a un délai court et l'ensemble ne dépasse jamais ~55 s
+    (le worker gunicorn est coupé à 120 s). Aucune exception ne remonte :
+    l'élève reçoit toujours une réponse lisible.
+    """
     q = question or "Décris cette image et explique en détail ce qui est écrit. C'est un exercice d'élève."
-    moteurs = (
-        ("Gemini Vision", lambda: _gemini_vision(q, image_b64, max_tokens=OVH_AI_MAX_TOKENS, temperature=0.3)),
-        ("Groq Vision", lambda: get_groq_vision(q, image_b64)),
-        ("OVH Vision", lambda: get_iou_ai_vision(q, image_b64, max_tokens=OVH_AI_MAX_TOKENS, temperature=0.3)),
-        ("OVH Fallback Vision", lambda: get_iou_ai_fallback_vision(q, image_b64)),
-        ("Pollinations Vision", lambda: get_pollinations_vision(q, image_b64)),
-    )
-    for _nom, appel in moteurs:
+    debut = time.time()
+    echeance = debut + 55.0
+    essayes = []
+
+    def _essayer(nom, appel):
+        if time.time() > echeance:
+            essayes.append(nom + ":temps")
+            return None
+        t0 = time.time()
         try:
             ok, text, src = appel()
             if ok and text:
+                print("[photo] OK %s (%.1fs) -> %s" % (nom, time.time() - t0, src), flush=True)
                 return {"reponse": text, "source": src, "succes": True}
+            essayes.append("%s:echec" % nom)
         except Exception as ex:
-            print("[photo] moteur " + _nom + " en erreur : " + str(ex)[:160], flush=True)
-            continue
+            print("[photo] %s en erreur : %s" % (nom, str(ex)[:160]), flush=True)
+            essayes.append("%s:erreur" % nom)
+        return None
+
+    if cle_api("GROQ_API_KEY"):
+        r = _essayer("groq", lambda: get_groq_vision(q, image_b64))
+        if r: r["moteurs"] = essayes; return r
+    if cle_api("GEMINI_API_KEY"):
+        r = _essayer("gemini", lambda: _gemini_vision(q, image_b64, max_tokens=OVH_AI_MAX_TOKENS,
+                                                      temperature=0.3, timeout=15, echeance=echeance))
+        if r: r["moteurs"] = essayes; return r
+    r = _essayer("ovh-vl", lambda: get_iou_ai_vision(q, image_b64, max_tokens=OVH_AI_MAX_TOKENS, temperature=0.3))
+    if r: r["moteurs"] = essayes; return r
+
+    print("[photo] aucun moteur disponible : " + ", ".join(essayes), flush=True)
     return {"reponse": "⚠️ La correction photo est momentanément indisponible. Réessaie dans quelques instants.",
-            "source": "Local", "succes": False}
+            "source": "Local", "succes": False, "moteurs": essayes}
 
 
 # ─── Moteurs de traduction (gratuits, sans clé) ───
