@@ -25,6 +25,10 @@ public class MainActivity extends Activity {
 
     private static final int REQ_FICHIER = 1001;
     private static final String ACCUEIL = "file:///android_asset/www/index.html";
+    // Adresse du serveur ÉcoleMax. Remplie par build_apk.sh au moment de la
+    // compilation (elle doit rester identique à window.__ECOLEMAX_API__ dans
+    // assets/www/index.html).
+    private static final String API_BASE = "https://ecolemax.onrender.com";
 
     private WebView web;
     private FrameLayout racine;
@@ -142,7 +146,8 @@ public class MainActivity extends Activity {
                 || url.startsWith("blob:")) {
             return false;
         }
-        if (url.startsWith("https://ecolemax.onrender.com")) {
+        if (url.startsWith(API_BASE) || url.matches("https://[a-z0-9-]+\\.koyeb\\.app.*")
+                || url.startsWith("https://ecolemax.onrender.com")) {
             return false; // navigation interne a l'application
         }
         if (url.startsWith("http://") || url.startsWith("https://")) {
