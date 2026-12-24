@@ -1680,7 +1680,7 @@ def health():
         "status": "ok",
         "service": "ecolemax",
         "version": "2.5.0",
-        "build": "v4-2026-12-23",
+        "build": "v4-2026-12-24",
         "time": now(),
         "uptime_s": int(time.time() - DEMARRE_A),
         "uptime_h": round((time.time() - DEMARRE_A) / 3600.0, 2),
