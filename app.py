@@ -1806,6 +1806,26 @@ def serve_html(filename):
     )
     # Corriger s.categorie → s.description (sujets table n'a pas categorie)
     content = content.replace("s.categorie", "s.description")
+    # Page de téléchargement : afficher la taille RÉELLE de l'APK servi
+    if filename == "telecharger.html":
+        try:
+            import re as _re
+            _base = os.path.dirname(os.path.abspath(__file__))
+            _taille = None
+            for _nom in APK_CANDIDATS:
+                _fp = os.path.join(_base, _nom)
+                if os.path.isfile(_fp):
+                    _taille = os.path.getsize(_fp)
+                    break
+            if _taille:
+                _ko = int(round(_taille / 1024.0))
+                content = _re.sub(
+                    r'<p class="info">Version [^<]*</p>',
+                    '<p class="info">Version 1.0.2 &middot; %d Ko &middot; Android 6 → Android 16 '
+                    '(signature v1+v2+v3)</p>' % _ko,
+                    content, count=1)
+        except Exception:
+            pass
     resp = Response(content, mimetype="text/html; charset=utf-8")
     resp.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
     resp.headers["X-Content-Type-Options"] = "nosniff"
