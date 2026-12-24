@@ -1133,6 +1133,17 @@ def check_quota(u, p, type_usage):
         return True, "OK"
     return True, "OK"
 
+def touch_activite(uid):
+    """Met a jour la date de derniere activite de l'eleve (suivi temps reel du dashboard)."""
+    try:
+        c = db()
+        c.execute("UPDATE users SET derniere_activite=? WHERE id=?", (now(), uid))
+        c.commit()
+        c.close()
+    except Exception:
+        pass
+
+
 def update_usage(uid, type_usage):
     c = db()
     d = datetime.date.today().isoformat()
@@ -2393,10 +2404,12 @@ def api_register():
     code_recup = "-".join([secrets.token_hex(2).upper() for _ in range(2)])
     canal = detecter_canal()
     try:
-        canal = (data.get("canal") or canal).lower()
-        if canal not in ("site", "app"):
-            canal = "site"
+        demande = (data.get("canal") or "").lower()
     except Exception:
+        demande = ""
+    if canal == "app" or demande == "app":
+        canal = "app"
+    else:
         canal = "site"
     appareil = (request.headers.get("User-Agent", "") or "")[:180]
     try:
@@ -2506,6 +2519,8 @@ def api_ai_ask():
         niveau = (data.get("niveau") or u["niveau"] or "").strip()
         matiere = (data.get("matiere") or "").strip()
         r = reponse_ia(q, p, niveau=niveau, matiere=matiere)
+    update_usage(u["id"], "ia")
+    touch_activite(u["id"])
     log_sec(u["id"], "ia_question", q[:100] if q else "[photo]")
     return _reponse_ia_http(r)
 
@@ -2535,6 +2550,8 @@ def api_ai_photo():
         print("[photo] erreur : " + str(ex)[:200], flush=True)
         r = {"reponse": "⚠️ La correction photo est momentanément indisponible. Réessaie dans quelques instants.",
              "source": "Local", "succes": False}
+    update_usage(u["id"], "photo")
+    touch_activite(u["id"])
     try:
         log_sec(u["id"], "ia_photo", "Correction photo")
     except Exception:
@@ -2561,6 +2578,8 @@ def api_ai_correct():
                   (u["id"], texte[:500], r.get("reponse",""), "", now()))
         c.commit()
         c.close()
+    update_usage(u["id"], "correct")
+    touch_activite(u["id"])
     log_sec(u["id"], "correction_texte", "Correction texte")
     return _reponse_ia_http(r)
 
@@ -2599,6 +2618,7 @@ def api_exercise_reponse():
     c.commit()
     c.close()
     update_usage(u["id"], "ex")
+    touch_activite(u["id"])
     return jsonify({"ok":True,"score":score,"correct":correct})
 
 @app.route("/api/quiz/reponse", methods=["POST"])
@@ -2618,6 +2638,7 @@ def api_quiz_reponse():
     c.commit()
     c.close()
     update_usage(u["id"], "ex")
+    touch_activite(u["id"])
     return jsonify({"ok":True, "correct":correct, "explication":q["explication"] if q else ""})
 
 @app.route("/api/favoris/add", methods=["POST"])
@@ -3091,6 +3112,75 @@ def api_admin_users():
                         ORDER BY u.created_at DESC""").fetchall()
     c.close()
     return jsonify([_user_public(r) for r in rows])
+
+@app.route("/api/admin/user/<int:uid>/detail")
+def api_admin_user_detail(uid):
+    """Fiche complete d'un eleve : profil, abonnement, resultats, activite, journal."""
+    if not _admin_ok():
+        return jsonify({"erreur": "Non autorisé"}), 403
+    c = db()
+    u = c.execute("SELECT * FROM users WHERE id=?", (uid,)).fetchone()
+    if not u:
+        c.close()
+        return jsonify({"erreur": "Utilisateur non trouvé"}), 404
+    profil = _user_public(u)
+
+    def one(q, *a):
+        try:
+            r = c.execute(q, a).fetchone()
+            return (r[0] if r else 0) or 0
+        except Exception:
+            return 0
+
+    def many(q, *a):
+        try:
+            return [dict(x) for x in c.execute(q, a).fetchall()]
+        except Exception:
+            return []
+
+    abonnements = many("""SELECT a.id, a.plan_code, p.nom AS plan_nom, a.statut, a.debut, a.expire, a.montant
+                          FROM abonnements a LEFT JOIN plans p ON p.code=a.plan_code
+                          WHERE a.user_id=? ORDER BY a.id DESC LIMIT 5""", uid)
+    paiements = many("""SELECT id, montant, method, statut, reference, created_at, confirmed_at
+                        FROM paiements WHERE user_id=? ORDER BY id DESC LIMIT 10""", uid)
+    resultats = many("""SELECT r.id, r.score, r.correct, r.reponse_utilisateur, r.date,
+                               e.question, e.titre, e.niveau, e.sujet_code, e.difficulte
+                        FROM results r LEFT JOIN exercises e ON e.id=r.exercise_id
+                        WHERE r.user_id=? ORDER BY r.id DESC LIMIT 30""", uid)
+    quiz = many("""SELECT id, score, total, date FROM quiz_resultats
+                   WHERE user_id=? ORDER BY id DESC LIMIT 20""", uid)
+    corrections = many("""SELECT id, substr(original,1,160) AS original, substr(corrige,1,200) AS corrige, date
+                          FROM corrections WHERE user_id=? ORDER BY id DESC LIMIT 10""", uid)
+    usages = many("""SELECT date, ia_count, photo_count, correct_count, ex_count FROM usages
+                     WHERE user_id=? ORDER BY date DESC LIMIT 14""", uid)
+    notifications = many("""SELECT id, titre, message, type, lu, date FROM notifications
+                            WHERE user_id=? ORDER BY id DESC LIMIT 10""", uid)
+    supports = many("""SELECT id, sujet, message, date FROM supports
+                       WHERE user_id=? ORDER BY id DESC LIMIT 5""", uid)
+    journal = many("""SELECT action, detail, date FROM logs_sec
+                      WHERE user_id=? ORDER BY id DESC LIMIT 25""", uid)
+    sessions = one("SELECT COUNT(*) FROM sessions WHERE user_id=?", uid)
+
+    stats = {
+        "exercices_faits": one("SELECT COUNT(*) FROM results WHERE user_id=?", uid),
+        "bonnes_reponses": one("SELECT COUNT(*) FROM results WHERE user_id=? AND correct=1", uid),
+        "score_moyen": one("SELECT COALESCE(ROUND(AVG(score),1),0) FROM results WHERE user_id=?", uid),
+        "quiz_joues": one("SELECT COUNT(*) FROM quiz_resultats WHERE user_id=?", uid),
+        "quiz_meilleur": one("SELECT COALESCE(MAX(score),0) FROM quiz_resultats WHERE user_id=?", uid),
+        "corrections_ia": one("SELECT COUNT(*) FROM corrections WHERE user_id=?", uid),
+        "questions_ia": one("SELECT COALESCE(SUM(ia_count),0) FROM usages WHERE user_id=?", uid),
+        "photos_analysees": one("SELECT COALESCE(SUM(photo_count),0) FROM usages WHERE user_id=?", uid),
+        "sessions_ouvertes": sessions,
+        "favoris": one("SELECT COUNT(*) FROM favoris WHERE user_id=?", uid),
+        "notifications_non_lues": one("SELECT COUNT(*) FROM notifications WHERE user_id=? AND lu=0", uid),
+        "supports": one("SELECT COUNT(*) FROM supports WHERE user_id=?", uid),
+    }
+    c.close()
+    return jsonify({"ok": True, "profil": profil, "stats": stats, "abonnements": abonnements,
+                    "paiements": paiements, "resultats": resultats, "quiz": quiz,
+                    "corrections": corrections, "usages": usages, "notifications": notifications,
+                    "supports": supports, "journal": journal})
+
 
 @app.route("/api/admin/user/block", methods=["POST"])
 def api_admin_user_block():
@@ -4164,14 +4254,32 @@ def api_admin_live():
         "quiz_joues":    g("SELECT COUNT(*) FROM quiz_resultats"),
         "supports_ouverts": g("SELECT COUNT(*) FROM supports"),
     }
-    inscrits = [dict(r) for r in c.execute("""
-        SELECT u.id, u.pseudo, u.email, u.niveau, u.role, u.created_at,
-               COALESCE(u.canal,'site') AS canal, u.dernier_canal,
-               a.plan_code, p.nom AS plan_nom, a.statut AS abo_statut, a.expire
-        FROM users u
-        LEFT JOIN abonnements a ON a.id = (SELECT id FROM abonnements WHERE user_id=u.id ORDER BY id DESC LIMIT 1)
-        LEFT JOIN plans p ON p.code = a.plan_code
-        ORDER BY u.id DESC LIMIT 15""").fetchall()]
+    try:
+        inscrits = [dict(r) for r in c.execute("""
+            SELECT u.id, u.pseudo, u.email, u.niveau, u.role, u.created_at,
+                   COALESCE(u.canal,'site') AS canal, u.dernier_canal,
+                   COALESCE(u.appareil,'') AS appareil, u.derniere_activite,
+                   a.plan_code, p.nom AS plan_nom, a.statut AS abo_statut, a.expire,
+                   (SELECT COUNT(*) FROM results r WHERE r.user_id=u.id) AS nb_exercices,
+                   (SELECT COUNT(*) FROM results r WHERE r.user_id=u.id AND r.correct=1) AS nb_bonnes,
+                   (SELECT COUNT(*) FROM quiz_resultats q WHERE q.user_id=u.id) AS nb_quiz,
+                   (SELECT COALESCE(SUM(us.ia_count),0) FROM usages us WHERE us.user_id=u.id) AS nb_ia,
+                   (SELECT COALESCE(SUM(us.correct_count),0) FROM usages us WHERE us.user_id=u.id) AS nb_corrections,
+                   (SELECT COALESCE(SUM(us.photo_count),0) FROM usages us WHERE us.user_id=u.id) AS nb_photos,
+                   (SELECT COALESCE(SUM(us.ex_count),0) FROM usages us WHERE us.user_id=u.id) AS nb_sessions_ex
+            FROM users u
+            LEFT JOIN abonnements a ON a.id = (SELECT id FROM abonnements WHERE user_id=u.id ORDER BY id DESC LIMIT 1)
+            LEFT JOIN plans p ON p.code = a.plan_code
+            ORDER BY u.id DESC LIMIT 60""").fetchall()]
+    except Exception:
+        inscrits = [dict(r) for r in c.execute("""
+            SELECT u.id, u.pseudo, u.email, u.niveau, u.role, u.created_at,
+                   COALESCE(u.canal,'site') AS canal, u.dernier_canal,
+                   a.plan_code, p.nom AS plan_nom, a.statut AS abo_statut, a.expire
+            FROM users u
+            LEFT JOIN abonnements a ON a.id = (SELECT id FROM abonnements WHERE user_id=u.id ORDER BY id DESC LIMIT 1)
+            LEFT JOIN plans p ON p.code = a.plan_code
+            ORDER BY u.id DESC LIMIT 60""").fetchall()]
     abonnes = [dict(r) for r in c.execute("""
         SELECT a.id, a.user_id, u.pseudo, u.email, a.plan_code, p.nom AS plan_nom,
                a.statut, a.debut, a.expire, a.montant,

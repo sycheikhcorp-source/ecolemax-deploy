@@ -38,7 +38,7 @@
 
 ### Option 2 — par le lien
 ```
-https://bulk-color-laser-shareware.trycloudflare.com/EcoleMax-1.0.0.apk
+https://ecolemax.onrender.com/EcoleMax-1.0.0.apk
 ```
 (le tunnel est temporaire : utilisez plutôt le QR ou le fichier local)
 
@@ -154,7 +154,7 @@ Le bundle `EcoleMax-1.0.0.aab` est **construit, signé et validé** (bundletool 
 | L'app ne répond pas | Touchez **⚙** en bas à droite → saisissez l'adresse du serveur |
 | « Play Protect a bloqué » | C'est normal pour un APK hors Play Store → **Paramètres → Sécurité → Autoriser** |
 | La connexion échoue | Créez un compte (essai 24 h) au lieu du compte de démo |
-| Le tunnel est mort | Relancez `bin/cloudflared tunnel --url http://localhost:8000` puis `bash publier-apk.sh <nouvelle_url>` |
+| Le tunnel est mort | Relancez `# (tunnel Cloudflare supprimé — utiliser https://ecolemax.onrender.com)` puis `bash publier-apk.sh <nouvelle_url>` |
 
 ---
 

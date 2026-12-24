@@ -2,7 +2,7 @@
 """ÉcoleMax — batterie de tests « 60 élèves » sur un serveur donné.
 
 Usage :
-    python3 tests/batterie_60.py https://ecolemax.fly.dev
+    python3 tests/batterie_60.py https://ecolemax.onrender.com
     python3 tests/batterie_60.py http://127.0.0.1:8000 --n 60
 
 Scénarios testés, pour 60 élèves réels et simultanés :

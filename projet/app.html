@@ -8,12 +8,12 @@
 <title>ÉcoleMax — Espace Élève</title>
 <style>
 :root{
-  --bleu:#15a05a;--bleu-dark:#0f7a44;--bleu-light:#e8f7ee;
-  --violet:#12854a;--violet-light:#eaf7ef;
+  --bleu:#1565d8;--bleu-dark:#0d47a1;--bleu-light:#e8f0ff;
+  --violet:#7c3aed;--violet-light:#f1eaff;
   --bg:#f8f9fc;--card:#fff;--ink:#1a1a2e;--ink-soft:#5b6478;--line:#e5e7eb;
   --ok:#16a34a;--warn:#f59e0b;--err:#dc2626;--radius:16px;
   --shadow:0 4px 20px rgba(15,23,42,.08);--shadow-lg:0 12px 40px rgba(15,23,42,.12);
-  --grad:linear-gradient(135deg,#15a05a 0%,#12854a 100%);
+  --grad:linear-gradient(135deg,#1565d8 0%,#7c3aed 100%);
 }
 [data-theme="sombre"]{
   --bg:#1a1a2e;--card:#1e293b;--ink:#f1f5f9;--ink-soft:#94a3b8;--line:#334155;
@@ -215,17 +215,17 @@ input,textarea,select{font-family:inherit}
 
 <style id="plan-ui">
 /* ======== Interface différenciée par plan d'abonnement ======== */
-body{--plan:#15a05a;--plan2:#12854a;--plansoft:#e8f7ee}
-body[data-plan="gratuit"]    {--plan:#f59e0b;--plan2:#d97706;--plansoft:#fff8e6}
-body[data-plan="3jours"]     {--plan:#15a05a;--plan2:#0f7a44;--plansoft:#e8f7ee}
+body{--plan:#1565d8;--plan2:#7c3aed;--plansoft:#e8f0ff}
+body[data-plan="gratuit"]    {--plan:#1565d8;--plan2:#0d47a1;--plansoft:#e8f0ff}
+body[data-plan="3jours"]     {--plan:#1565d8;--plan2:#0d47a1;--plansoft:#e8f0ff}
 body[data-plan="test_10j"]   {--plan:#0ea5e9;--plan2:#0284c7;--plansoft:#e6f6fd}
-body[data-plan="1semaine"]   {--plan:#15a05a;--plan2:#0f7a44;--plansoft:#e8f7ee}
-body[data-plan="2semaines"]  {--plan:#0d9488;--plan2:#0f766e;--plansoft:#e6f7f5}
-body[data-plan="mensuel"]    {--plan:#12854a;--plan2:#0b5f34;--plansoft:#e3f6ec}
-body[data-plan="1mois"]      {--plan:#12854a;--plan2:#0b5f34;--plansoft:#e3f6ec}
+body[data-plan="1semaine"]   {--plan:#1565d8;--plan2:#0d47a1;--plansoft:#e8f0ff}
+body[data-plan="2semaines"]  {--plan:#4f46e5;--plan2:#4338ca;--plansoft:#eceaff}
+body[data-plan="mensuel"]    {--plan:#7c3aed;--plan2:#4c1d95;--plansoft:#ece6ff}
+body[data-plan="1mois"]      {--plan:#7c3aed;--plan2:#4c1d95;--plansoft:#ece6ff}
 body[data-plan="trimestriel"]{--plan:#7c3aed;--plan2:#5b21b6;--plansoft:#f1eafe}
 body[data-plan="bac"]        {--plan:#7c3aed;--plan2:#5b21b6;--plansoft:#f1eafe}
-body[data-plan="annuel"]     {--plan:#b45309;--plan2:#92400e;--plansoft:#fff4e0}
+body[data-plan="annuel"]     {--plan:#7c3aed;--plan2:#4c1d95;--plansoft:#ece6ff}
 
 /* le bandeau, l'en-tête, l'onglet actif et le hero suivent la couleur du plan */
 .app-header{border-top:3px solid var(--plan)}
@@ -246,18 +246,18 @@ body[data-plan="annuel"]     {--plan:#b45309;--plan2:#92400e;--plansoft:#fff4e0}
 
 /* chaque carte de la liste des plans a sa propre couleur */
 .plan-card{position:relative;overflow:hidden}
-.plan-card::before{content:"";position:absolute;left:0;top:0;bottom:0;width:6px;background:var(--pc,#15a05a)}
+.plan-card::before{content:"";position:absolute;left:0;top:0;bottom:0;width:6px;background:var(--pc,#1565d8)}
 .plan-card{padding-left:22px}
-.plan-card[data-plan="gratuit"]    {--pc:#f59e0b}
-.plan-card[data-plan="3jours"]     {--pc:#15a05a}
+.plan-card[data-plan="gratuit"]    {--pc:#1565d8}
+.plan-card[data-plan="3jours"]     {--pc:#1565d8}
 .plan-card[data-plan="test_10j"]   {--pc:#0ea5e9}
-.plan-card[data-plan="1semaine"]   {--pc:#15a05a}
-.plan-card[data-plan="2semaines"]  {--pc:#0d9488}
-.plan-card[data-plan="mensuel"]    {--pc:#12854a}
-.plan-card[data-plan="1mois"]      {--pc:#12854a}
+.plan-card[data-plan="1semaine"]   {--pc:#1565d8}
+.plan-card[data-plan="2semaines"]  {--pc:#4f46e5}
+.plan-card[data-plan="mensuel"]    {--pc:#7c3aed}
+.plan-card[data-plan="1mois"]      {--pc:#7c3aed}
 .plan-card[data-plan="trimestriel"]{--pc:#7c3aed}
 .plan-card[data-plan="bac"]        {--pc:#7c3aed}
-.plan-card[data-plan="annuel"]     {--pc:#b45309}
+.plan-card[data-plan="annuel"]     {--pc:#7c3aed}
 .plan-card.current{background:var(--plansoft)}
 </style>
 </head>
@@ -266,12 +266,12 @@ body[data-plan="annuel"]     {--plan:#b45309;--plan2:#92400e;--plansoft:#fff4e0}
 <!-- LOGO intégré (SVG) -->
 <svg style="position:absolute;top:-9999px" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
   <defs><linearGradient id="lgA" x1="0" y1="0" x2="1" y2="1">
-    <stop offset="0%" stop-color="#15a05a"/><stop offset="100%" stop-color="#12854a"/>
+    <stop offset="0%" stop-color="#1565d8"/><stop offset="100%" stop-color="#7c3aed"/>
   </linearGradient></defs>
 <rect width="100" height="100" rx="22" fill="url(#lgA)"/>
         <rect x="36.4" y="46.4" width="27.2" height="22.4" rx="4.4" fill="#ffffff"/>
         <polygon points="50,29.2 79.44,43.44 50,57.68 20.56,43.44" fill="#ffffff"/>
-        <polygon points="50,29.2 20.56,43.44 50,57.68" fill="#d6f0e0"/>
+        <polygon points="50,29.2 20.56,43.44 50,57.68" fill="#cfd9ff"/>
         <line x1="72.56" y1="47.6" x2="72.56" y2="58.8" stroke="#ffffff" stroke-width="1.7"/>
         <circle cx="72.56" cy="61.6" r="2.72" fill="#ffffff"/>
 </svg>
@@ -284,7 +284,7 @@ body[data-plan="annuel"]     {--plan:#b45309;--plan2:#92400e;--plansoft:#fff4e0}
         <rect width="100" height="100" rx="22" fill="url(#lgA)"/>
         <rect x="36.4" y="46.4" width="27.2" height="22.4" rx="4.4" fill="#ffffff"/>
         <polygon points="50,29.2 79.44,43.44 50,57.68 20.56,43.44" fill="#ffffff"/>
-        <polygon points="50,29.2 20.56,43.44 50,57.68" fill="#d6f0e0"/>
+        <polygon points="50,29.2 20.56,43.44 50,57.68" fill="#cfd9ff"/>
         <line x1="72.56" y1="47.6" x2="72.56" y2="58.8" stroke="#ffffff" stroke-width="1.7"/>
         <circle cx="72.56" cy="61.6" r="2.72" fill="#ffffff"/>
 </svg>
@@ -334,7 +334,7 @@ body[data-plan="annuel"]     {--plan:#b45309;--plan2:#92400e;--plansoft:#fff4e0}
         <rect width="100" height="100" rx="22" fill="url(#lgA)"/>
         <rect x="36.4" y="46.4" width="27.2" height="22.4" rx="4.4" fill="#ffffff"/>
         <polygon points="50,29.2 79.44,43.44 50,57.68 20.56,43.44" fill="#ffffff"/>
-        <polygon points="50,29.2 20.56,43.44 50,57.68" fill="#d6f0e0"/>
+        <polygon points="50,29.2 20.56,43.44 50,57.68" fill="#cfd9ff"/>
         <line x1="72.56" y1="47.6" x2="72.56" y2="58.8" stroke="#ffffff" stroke-width="1.7"/>
         <circle cx="72.56" cy="61.6" r="2.72" fill="#ffffff"/>
 </svg>
@@ -385,7 +385,7 @@ body[data-plan="annuel"]     {--plan:#b45309;--plan2:#92400e;--plansoft:#fff4e0}
           <rect width="100" height="100" rx="22" fill="url(#lgA)"/>
         <rect x="36.4" y="46.4" width="27.2" height="22.4" rx="4.4" fill="#ffffff"/>
         <polygon points="50,29.2 79.44,43.44 50,57.68 20.56,43.44" fill="#ffffff"/>
-        <polygon points="50,29.2 20.56,43.44 50,57.68" fill="#d6f0e0"/>
+        <polygon points="50,29.2 20.56,43.44 50,57.68" fill="#cfd9ff"/>
         <line x1="72.56" y1="47.6" x2="72.56" y2="58.8" stroke="#ffffff" stroke-width="1.7"/>
         <circle cx="72.56" cy="61.6" r="2.72" fill="#ffffff"/>
 </svg>
@@ -592,7 +592,7 @@ body[data-plan="annuel"]     {--plan:#b45309;--plan2:#92400e;--plansoft:#fff4e0}
           <rect width="100" height="100" rx="22" fill="url(#lgA)"/>
         <rect x="36.4" y="46.4" width="27.2" height="22.4" rx="4.4" fill="#ffffff"/>
         <polygon points="50,29.2 79.44,43.44 50,57.68 20.56,43.44" fill="#ffffff"/>
-        <polygon points="50,29.2 20.56,43.44 50,57.68" fill="#d6f0e0"/>
+        <polygon points="50,29.2 20.56,43.44 50,57.68" fill="#cfd9ff"/>
         <line x1="72.56" y1="47.6" x2="72.56" y2="58.8" stroke="#ffffff" stroke-width="1.7"/>
         <circle cx="72.56" cy="61.6" r="2.72" fill="#ffffff"/>
 </svg>

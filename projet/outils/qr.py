@@ -2,7 +2,7 @@
 """Génère les QR codes ÉcoleMax.
 
 Usage :
-    python3 qr.py https://votre-url.trycloudflare.com
+    python3 qr.py https://ecolemax.onrender.com
     python3 qr.py https://... --sortie /chemin/mon-qr.svg
 """
 import sys, os, qrcode, qrcode.image.svg

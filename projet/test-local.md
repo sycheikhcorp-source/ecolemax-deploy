@@ -11,8 +11,8 @@ Une adresse de test est active. Vos élèves l'ouvrent sur leur téléphone, san
 
 | Quoi | Lien |
 |---|---|
-| **Application élève** | `https://bulk-color-laser-shareware.trycloudflare.com/pwa/index.html` |
-| **APK Android (vrai fichier)** | `https://bulk-color-laser-shareware.trycloudflare.com/EcoleMax-1.0.0.apk` |
+| **Application élève** | `https://ecolemax.onrender.com/pwa/index.html` |
+| **APK Android (vrai fichier)** | `https://ecolemax.onrender.com/EcoleMax-1.0.0.apk` |
 | Page récapitulative de test | `.../tester.html` |
 | Site vitrine | `.../` |
 | Tableau de bord | `.../dashboard.html` |
@@ -36,7 +36,7 @@ Une adresse de test est active. Vos élèves l'ouvrent sur leur téléphone, san
 Safari → **Partager** → **« Sur l'écran d'accueil »** → Ajouter.
 (Apple interdit l'installation d'un APK : la PWA est la seule option gratuite.)
 
-> ⚠️ **Important :** ce lien est un *tunnel gratuit* (trycloudflare). Il ne dépend pas de vous, il peut s'arrêter ou changer d'adresse à tout moment, et il est lent pour de grands fichiers. Il est parfait pour **quelques jours de test**, pas pour une mise en production.
+> ℹ️ **Accès unique :** l'adresse officielle est **https://ecolemax.onrender.com** (GitHub → Render). Aucun tunnel n'est utilisé : les liens sont stables et partageables.
 > Fortune de l'APK : même si le tunnel tombe, l'application continue de fonctionner (mode autonome, l'IA est interrogée directement depuis le téléphone).
 
 ## 💻 2. Tout tester sur votre propre ordinateur

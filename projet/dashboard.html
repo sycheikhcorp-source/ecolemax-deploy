@@ -3,18 +3,18 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=5">
-<meta name="theme-color" content="#15a05a">
+<meta name="theme-color" content="#1565d8">
 <title>ÉcoleMax — Tableau de bord</title>
 <style>
 :root{
-  --bleu:#15a05a; --bleu-f:#0f7a44; --bleu-clair:#e8f7ee;
-  --violet:#12854a; --violet-f:#0c6b3f; --violet-clair:#eaf7ef;
+  --bleu:#1565d8; --bleu-f:#0d47a1; --bleu-clair:#e8f0ff;
+  --violet:#7c3aed; --violet-f:#5b21b6; --violet-clair:#f1eaff;
   --blanc:#FFFFFF; --fond:#f8f9fc; --bord:#e5e7eb;
   --texte:#1a1a2e; --muet:#6b7280;
-  --vert:#15a05a; --vert-clair:#e8f7ee; --rouge:#EF4444; --rouge-clair:#FEF2F2;
+  --vert:#1565d8; --vert-clair:#e8f0ff; --rouge:#EF4444; --rouge-clair:#FEF2F2;
   --orange:#F59E0B; --orange-clair:#FFFBEB;
   --ombre:0 1px 3px rgba(15,23,42,.08), 0 1px 2px rgba(15,23,42,.04);
-  --ombre-md:0 4px 16px rgba(21,160,90,.10);
+  --ombre-md:0 4px 16px rgba(21,101,216,.10);
   --r:14px;
 }
 *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -30,7 +30,7 @@ button{cursor:pointer;border:none;background:none}
 #login{
   position:fixed;inset:0;z-index:1000;display:flex;align-items:center;justify-content:center;
   padding:20px;
-  background:linear-gradient(135deg,#15a05a 0%,#15a05a 45%,#12854a 100%);
+  background:linear-gradient(135deg,#1565d8 0%,#1565d8 45%,#7c3aed 100%);
 }
 #login::before{
   content:'';position:absolute;inset:0;
@@ -53,13 +53,13 @@ button{cursor:pointer;border:none;background:none}
   width:100%;padding:13px 15px;border:2px solid var(--bord);border-radius:11px;
   transition:.18s;background:#fff;font-size:15px;
 }
-.field input:focus{outline:none;border-color:var(--bleu);box-shadow:0 0 0 4px rgba(21,160,90,.10)}
+.field input:focus{outline:none;border-color:var(--bleu);box-shadow:0 0 0 4px rgba(21,101,216,.10)}
 .btn-primary{
   width:100%;padding:14px;border-radius:11px;color:#fff;font-weight:700;font-size:15px;
   background:linear-gradient(135deg,var(--bleu),var(--violet));
-  box-shadow:0 6px 20px rgba(21,160,90,.32);transition:.18s;
+  box-shadow:0 6px 20px rgba(21,101,216,.32);transition:.18s;
 }
-.btn-primary:hover{transform:translateY(-1px);box-shadow:0 9px 26px rgba(21,160,90,.40)}
+.btn-primary:hover{transform:translateY(-1px);box-shadow:0 9px 26px rgba(21,101,216,.40)}
 .btn-primary:active{transform:translateY(0)}
 .btn-primary:disabled{opacity:.6;cursor:not-allowed;transform:none}
 #loginErr{
@@ -86,7 +86,7 @@ button{cursor:pointer;border:none;background:none}
 .topbar-right{margin-left:auto;display:flex;align-items:center;gap:12px}
 .live{
   display:flex;align-items:center;gap:7px;padding:6px 12px;border-radius:999px;
-  background:var(--vert-clair);border:1px solid #b9e8cc;font-size:12.5px;font-weight:700;color:#0f7a44;
+  background:var(--vert-clair);border:1px solid #c4b5fd;font-size:12.5px;font-weight:700;color:#0d47a1;
 }
 .live.dead{background:var(--rouge-clair);border-color:#FECACA;color:#B91C1C}
 .dot{width:8px;height:8px;border-radius:50%;background:var(--vert);animation:pulse 2s infinite}
@@ -112,7 +112,7 @@ button{cursor:pointer;border:none;background:none}
 .nav button:hover{background:#fff;color:var(--texte);border-color:var(--bord)}
 .nav button.on{
   background:linear-gradient(135deg,var(--bleu),var(--violet));color:#fff;
-  box-shadow:0 4px 14px rgba(21,160,90,.28);
+  box-shadow:0 4px 14px rgba(21,101,216,.28);
 }
 .view{display:none;animation:fade .26s ease}
 .view.on{display:block}
@@ -183,7 +183,7 @@ tbody tr.nouveau{animation:rowNew 3s ease}
   display:inline-block;padding:3px 10px;border-radius:999px;font-size:11.5px;font-weight:700;
   white-space:nowrap;
 }
-.tag.vert{background:var(--vert-clair);color:#0f7a44}
+.tag.vert{background:var(--vert-clair);color:#0d47a1}
 .tag.orange{background:var(--orange-clair);color:#B45309}
 .tag.rouge{background:var(--rouge-clair);color:#B91C1C}
 .tag.bleu{background:var(--bleu-clair);color:var(--bleu-f)}
@@ -197,7 +197,7 @@ tbody tr.nouveau{animation:rowNew 3s ease}
 .act:hover{background:#F1F5F9}
 .act.danger{color:#B91C1C;border-color:#FECACA}
 .act.danger:hover{background:var(--rouge-clair)}
-.act.ok{color:#0f7a44;border-color:#b9e8cc}
+.act.ok{color:#0d47a1;border-color:#c4b5fd}
 .act.ok:hover{background:var(--vert-clair)}
 
 .empty{padding:52px 20px;text-align:center;color:var(--muet)}
@@ -210,7 +210,7 @@ tbody tr.nouveau{animation:rowNew 3s ease}
   padding:9px 13px;border:1.5px solid var(--bord);border-radius:9px;font-size:14px;background:#fff;
   transition:.15s;
 }
-.toolbar input:focus,.toolbar select:focus{outline:none;border-color:var(--bleu);box-shadow:0 0 0 3px rgba(21,160,90,.09)}
+.toolbar input:focus,.toolbar select:focus{outline:none;border-color:var(--bleu);box-shadow:0 0 0 3px rgba(21,101,216,.09)}
 .toolbar input[type=search]{flex:1;min-width:170px}
 .btn-sm{
   padding:9px 15px;border-radius:9px;font-size:13.5px;font-weight:600;
@@ -219,7 +219,7 @@ tbody tr.nouveau{animation:rowNew 3s ease}
 .btn-sm:hover{background:#F1F5F9}
 .btn-sm.primary{
   background:linear-gradient(135deg,var(--bleu),var(--violet));color:#fff;border:none;
-  box-shadow:0 3px 11px rgba(21,160,90,.26);
+  box-shadow:0 3px 11px rgba(21,101,216,.26);
 }
 .btn-sm.primary:hover{filter:brightness(1.07)}
 
@@ -272,9 +272,35 @@ tbody tr.nouveau{animation:rowNew 3s ease}
 
 .mini{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:5px 9px;font-size:11.5px;font-weight:700;cursor:pointer;margin:1px 2px;transition:.15s}
 .mini:hover{transform:translateY(-1px)}
-.mini.ok{color:#0f7a44;border-color:#b9e8cc;background:#e8f7ee}
+.mini.ok{color:#0d47a1;border-color:#c4b5fd;background:#e8f0ff}
 .mini.ko{color:#b91c1c;border-color:#fecaca;background:#fef2f2}
 .mini.warn{color:#b45309;border-color:#fde68a;background:#fffbeb}
+
+/* ---- Fiche élève (tiroir) ---- */
+.drawer-bg{position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:900;display:none}
+.drawer-bg.on{display:block}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(560px,100%);background:#fff;z-index:901;
+  box-shadow:-12px 0 40px rgba(15,23,42,.22);transform:translateX(102%);transition:transform .25s ease;
+  display:flex;flex-direction:column}
+.drawer.on{transform:none}
+.drawer-head{padding:18px 20px;background:linear-gradient(135deg,var(--bleu),var(--violet));color:#fff;display:flex;align-items:center;gap:12px}
+.drawer-head .avatar{background:rgba(255,255,255,.25);color:#fff}
+.drawer-head .dh-nom{font-size:17px;font-weight:800;line-height:1.2}
+.drawer-head .dh-sub{font-size:12.5px;opacity:.9}
+.drawer-close{margin-left:auto;background:rgba(255,255,255,.2);border:0;color:#fff;width:34px;height:34px;border-radius:10px;font-size:17px;cursor:pointer}
+.drawer-body{padding:16px 20px 28px;overflow:auto;flex:1}
+.d-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px}
+.d-kpi{background:var(--fond);border:1px solid var(--bord);border-radius:12px;padding:11px 12px;text-align:center}
+.d-kpi b{display:block;font-size:19px;font-weight:800;color:var(--bleu)}
+.d-kpi span{font-size:11px;color:var(--muet);text-transform:uppercase;letter-spacing:.3px}
+.d-sec{margin:16px 0 8px;font-size:12.5px;font-weight:800;color:var(--violet);text-transform:uppercase;letter-spacing:.5px}
+.d-row{display:flex;gap:10px;align-items:flex-start;padding:9px 10px;border:1px solid var(--bord);border-radius:10px;margin-bottom:7px;background:#fff;font-size:13px}
+.d-row .d-t{flex:1;min-width:0;color:var(--texte)}
+.d-row .d-m{color:var(--muet);font-size:11.5px;white-space:nowrap}
+.d-empty{font-size:13px;color:var(--muet);padding:8px 2px}
+.badge-new{background:var(--violet);color:#fff;font-size:9.5px;font-weight:800;padding:2px 6px;border-radius:6px;margin-left:6px;vertical-align:middle}
+tr.fresh td{background:#f5f3ff}
+@media(max-width:620px){.d-grid{grid-template-columns:repeat(2,1fr)}}
 </style>
 </head>
 <body>
@@ -287,10 +313,10 @@ tbody tr.nouveau{animation:rowNew 3s ease}
         <rect x="4" y="9" width="40" height="30" rx="4" fill="url(#g1)"/>
         <path d="M24 15l10 5-10 5-10-5 10-5z" fill="#fff"/>
         <path d="M14 23v6c0 2 4.5 3.5 10 3.5S34 31 34 29v-6" stroke="#fff" stroke-width="2.2" stroke-linecap="round" fill="none"/>
-        <circle cx="36" cy="34" r="7" fill="#15a05a"/>
+        <circle cx="36" cy="34" r="7" fill="#1565d8"/>
         <path d="M33 34l2.2 2.2L39 32" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
         <defs><linearGradient id="g1" x1="4" y1="9" x2="44" y2="39">
-          <stop stop-color="#15a05a"/><stop offset="1" stop-color="#12854a"/>
+          <stop stop-color="#1565d8"/><stop offset="1" stop-color="#7c3aed"/>
         </linearGradient></defs>
       </svg>
       <span>ÉcoleMax</span>
@@ -314,10 +340,10 @@ tbody tr.nouveau{animation:rowNew 3s ease}
         <rect x="4" y="9" width="40" height="30" rx="4" fill="url(#g1)"/>
         <path d="M24 15l10 5-10 5-10-5 10-5z" fill="#fff"/>
         <path d="M14 23v6c0 2 4.5 3.5 10 3.5S34 31 34 29v-6" stroke="#fff" stroke-width="2.2" stroke-linecap="round" fill="none"/>
-        <circle cx="36" cy="34" r="7" fill="#15a05a"/>
+        <circle cx="36" cy="34" r="7" fill="#1565d8"/>
         <path d="M33 34l2.2 2.2L39 32" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
         <defs><linearGradient id="g1" x1="4" y1="9" x2="44" y2="39">
-          <stop stop-color="#15a05a"/><stop offset="1" stop-color="#12854a"/>
+          <stop stop-color="#1565d8"/><stop offset="1" stop-color="#7c3aed"/>
         </linearGradient></defs>
       </svg>
       <div>
@@ -425,9 +451,18 @@ tbody tr.nouveau{animation:rowNew 3s ease}
     <!-- INSCRIPTIONS -->
     <div class="view" id="v-inscriptions">
       <div class="card">
-        <div class="card-head"><div class="card-title">Inscriptions en temps réel</div><span class="card-badge" id="badge-insc">0</span></div>
+        <div class="card-head">
+          <div class="card-title">Inscriptions en temps réel</div>
+          <span class="card-badge" id="badge-insc">0</span>
+        </div>
+        <div class="toolbar" id="filtreInsc">
+          <button class="mini on" data-canal="tous" onclick="setFiltreInsc('tous')">Tous</button>
+          <button class="mini" data-canal="app" onclick="setFiltreInsc('app')">📱 Depuis l'APK</button>
+          <button class="mini" data-canal="site" onclick="setFiltreInsc('site')">💻 Depuis le site</button>
+          <span class="muted" style="margin-left:auto;font-size:12px">Mise à jour automatique toutes les 5 s</span>
+        </div>
         <div class="tbl-wrap"><table>
-          <thead><tr><th>Élève</th><th>Email</th><th>Niveau</th><th>Canal</th><th>Date d'inscription</th><th>Statut</th></tr></thead>
+          <thead><tr><th>Élève</th><th>Canal</th><th>Niveau</th><th>Inscrit</th><th>Dernière activité</th><th>Résultats</th><th>Activité</th><th></th></tr></thead>
           <tbody id="tb-inscriptions"></tbody>
         </table></div>
       </div>
@@ -579,6 +614,9 @@ let LIVE = null;
 let timer = null;
 let knownUsers = new Set();
 let firstLoad = true;
+let filtreInsc = 'tous';
+let freshIds = new Set();
+let freshExpire = {};
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -909,8 +947,11 @@ function renderAll(d){
   const incoming = (d.inscrits || []).map(u => u.id);
   if (!firstLoad && knownUsers.size) {
     const fresh = (d.inscrits || []).filter(u => !knownUsers.has(u.id));
-    fresh.slice(0, 3).forEach(u => {
-      toast('🎓 Nouvel élève : ' + u.pseudo, '');
+    fresh.slice(0, 5).forEach(u => {
+      const via = (u.canal === 'app') ? "📱 depuis l'APK" : '💻 depuis le site';
+      toast('🎓 Nouvel élève : ' + u.pseudo + ' — ' + via, '');
+      freshIds.add(u.id);
+      freshExpire[u.id] = Date.now() + 120000;
       const k = $('k-users');
       k.classList.remove('flash'); void k.offsetWidth; k.classList.add('flash');
     });
@@ -932,18 +973,8 @@ function renderAll(d){
 
   $('badge-inscrits').textContent = s.total_users + ' inscrits';
 
-  // --- Inscriptions (vue complète) ---
-  $('tb-inscriptions').innerHTML = (d.inscrits || []).length
-    ? d.inscrits.map(u => `
-      <tr>
-        <td><div class="u-pseudo"><div class="avatar">${esc(initials(u.pseudo))}</div>${esc(u.pseudo)}</div></td>
-        <td class="muted">${esc(u.email || '—')}</td>
-        <td><span class="tag bleu">${esc(u.niveau || '—')}</span></td>
-        <td>${(u.canal==='app')?'<span class="tag violet">📱 App</span>':'<span class="tag bleu">💻 Site</span>'}${u.dernier_canal && u.dernier_canal!==u.canal ? '<br><span style="font-size:10.5px;color:var(--muet)">dernier : '+esc(u.dernier_canal)+'</span>' : ''}</td>
-        <td class="muted">${esc(fmtDate(u.created_at))}</td>
-        <td>${u.role === 'bloque' ? '<span class="tag rouge">Bloqué</span>' : '<span class="tag vert">Actif</span>'}</td>
-      </tr>`).join('')
-    : emptyRow(6, "Aucune inscription pour l'instant");
+  // --- Inscriptions (vue complète, temps réel) ---
+  renderInscriptions(d.inscrits || []);
   $('badge-insc').textContent = s.total_users;
 
   // --- Abonnés ---
@@ -1000,7 +1031,7 @@ function renderAll(d){
 
   // --- Santé ---
   $('health').innerHTML = ['Site web','Application mobile','Tableau de bord','API admin','Contenu']
-    .map(n => `<div class="health-item"><span class="dot" style="background:#15a05a"></span>${n} · opérationnel</div>`).join('');
+    .map(n => `<div class="health-item"><span class="dot" style="background:#1565d8"></span>${n} · opérationnel</div>`).join('');
   $('badge-health').textContent = '5/5 en ligne';
 
   loadUsersList(d);
@@ -1152,7 +1183,7 @@ async function loadKeys(){
     ['GEMINI_API_KEY','DEEPL_API_KEY','GROQ_API_KEY'].forEach(k=>{
       const e = $('s'+k); if(!e) return;
       e.textContent = d[k] && d[k].defini ? '✅ ' + (d[k].apercu || 'défini') : '— aucune';
-      e.style.color = d[k] && d[k].defini ? '#0f7a44' : '';
+      e.style.color = d[k] && d[k].defini ? '#0d47a1' : '';
     });
     const n = ['GEMINI_API_KEY','DEEPL_API_KEY','GROQ_API_KEY'].filter(k=>d[k] && d[k].defini).length;
     const b = $('badge-ia'); if(b) b.textContent = n ? n + ' clé(s) active(s)' : 'sans clé';
@@ -1197,10 +1228,131 @@ async function testTrad(){
   try{
     const d = await api('/api/admin/reglage/test', {method:'POST'});
     const parts = Object.entries(d.resultats).map(([lg,r]) => lg + ' : ' + (r.ok ? r.moteur + ' ' + r.ms + ' ms' : '❌ échec'));
-    if(el){ el.textContent = parts.join(' · '); el.style.color = d.ok ? '#0f7a44' : '#b4213c'; }
+    if(el){ el.textContent = parts.join(' · '); el.style.color = d.ok ? '#0d47a1' : '#b4213c'; }
     toast(d.ok ? 'Traduction OK sur les 4 langues' : 'Traduction partielle', d.ok ? 'ok' : 'err');
   }catch(e){ if(el) el.textContent = 'Erreur : ' + e.message; }
 }
+
+
+/* ============================================================
+   INSCRIPTIONS TEMPS RÉEL + FICHE ÉLÈVE (résultats & activité)
+   ============================================================ */
+function canalTag(c){
+  return c === 'app'
+    ? '<span class="tag violet">📱 APK</span>'
+    : '<span class="tag bleu">💻 Site</span>';
+}
+function setFiltreInsc(c){
+  filtreInsc = c;
+  document.querySelectorAll('#filtreInsc button').forEach(b => b.classList.toggle('on', b.dataset.canal === c));
+  if (LIVE) renderInscriptions(LIVE.inscrits || []);
+}
+function renderInscriptions(list){
+  const now = Date.now();
+  Object.keys(freshExpire).forEach(id => { if (freshExpire[id] < now) { delete freshExpire[id]; freshIds.delete(Number(id)); } });
+  const f = (list || []).filter(u => filtreInsc === 'tous' ? true : (u.canal === filtreInsc));
+  $('tb-inscriptions').innerHTML = f.length
+    ? f.map(u => {
+        const nouveau = freshIds.has(u.id) ? '<span class="badge-new">NOUVEAU</span>' : '';
+        const ex = (u.nb_exercices || 0) + ' ex.' + ((u.nb_bonnes || 0) ? ' <span class="muted">· ' + u.nb_bonnes + ' ✔</span>' : '');
+        const qz = (u.nb_quiz || 0) + ' quiz';
+        const act = '🤖 ' + (u.nb_ia || 0) + ' IA · 📸 ' + (u.nb_photos || 0) + ' · ✍️ ' + (u.nb_corrections || 0);
+        return `<tr class="${nouveau ? 'fresh' : ''}">
+          <td><div class="u-pseudo"><div class="avatar">${esc(initials(u.pseudo))}</div>
+            <span>${esc(u.pseudo)}${nouveau}</span></div>
+            <div class="muted" style="font-size:11.5px">${esc(u.email || '—')}</div></td>
+          <td>${canalTag(u.canal)}${u.dernier_canal && u.dernier_canal !== u.canal ? '<div class="muted" style="font-size:10.5px">dernier : ' + esc(u.dernier_canal) + '</div>' : ''}</td>
+          <td><span class="tag bleu">${esc(u.niveau || '—')}</span></td>
+          <td class="muted">${esc(fmtDate(u.created_at))}<br><span style="font-size:11.5px">${esc(ago(u.created_at))}</span></td>
+          <td class="muted">${esc(u.derniere_activite ? ago(u.derniere_activite) : '—')}</td>
+          <td class="muted" style="font-size:12px">${ex}<br>${qz}</td>
+          <td class="muted" style="font-size:12px">${act}</td>
+          <td><button class="mini ok" onclick="openUser(${u.id})">Voir</button></td>
+        </tr>`;
+      }).join('')
+    : emptyRow(8, filtreInsc === 'app' ? "Aucune inscription depuis l'APK pour l'instant" : "Aucune inscription pour l'instant");
+}
+
+function closeUser(){
+  $('drawer').classList.remove('on');
+  $('drawerBg').classList.remove('on');
+  $('drawer').setAttribute('aria-hidden', 'true');
+}
+async function openUser(uid){
+  $('drawerBg').classList.add('on');
+  $('drawer').classList.add('on');
+  $('drawer').setAttribute('aria-hidden', 'false');
+  $('dNom').textContent = 'Élève #' + uid;
+  $('dSub').textContent = 'Chargement de la fiche…';
+  $('dBody').innerHTML = '<div class="d-empty">Chargement…</div>';
+  try { renderUser(await api('/api/admin/user/' + uid + '/detail')); }
+  catch (e) { $('dBody').innerHTML = '<div class="d-empty">Impossible de charger la fiche : ' + esc(e.message) + '</div>'; }
+}
+function renderUser(d){
+  const p = d.profil || {}, s = d.stats || {};
+  $('dAv').textContent = initials(p.pseudo);
+  $('dNom').textContent = p.pseudo || ('Élève #' + p.id);
+  const canal = (p.canal === 'app') ? "📱 Inscrit via l'APK" : '💻 Inscrit via le site';
+  $('dSub').innerHTML = esc(canal) + ' · ' + esc(p.niveau || '—') + ' · ' + esc(fmtDate(p.created_at))
+    + (p.appareil ? '<br><span style="font-size:11px;opacity:.85">' + esc(String(p.appareil).slice(0, 90)) + '</span>' : '');
+  const abo = (d.abonnements || [])[0];
+  const html = [];
+  html.push('<div class="d-grid">'
+    + '<div class="d-kpi"><b>' + nf(s.exercices_faits || 0) + '</b><span>exercices faits</span></div>'
+    + '<div class="d-kpi"><b>' + nf(s.bonnes_reponses || 0) + '</b><span>bonnes réponses</span></div>'
+    + '<div class="d-kpi"><b>' + nf(s.quiz_joues || 0) + '</b><span>quiz joués</span></div>'
+    + '<div class="d-kpi"><b>' + nf(s.questions_ia || 0) + '</b><span>questions IA</span></div>'
+    + '<div class="d-kpi"><b>' + nf(s.corrections_ia || 0) + '</b><span>corrections</span></div>'
+    + '<div class="d-kpi"><b>' + nf(s.photos_analysees || 0) + '</b><span>photos scannées</span></div>'
+    + '</div>');
+  html.push('<div class="d-sec">Compte &amp; abonnement</div>');
+  html.push('<div class="d-row"><div class="d-t"><b>' + esc(p.pseudo || '') + '</b> · ' + esc(p.email || 'sans email')
+    + '<br><span class="muted">' + (abo ? 'Formule : ' + esc(abo.plan_nom || abo.plan_code) + ' — ' + esc(abo.statut) : 'Aucun abonnement') + '</span></div>'
+    + '<div class="d-m">' + (p.role === 'bloque' ? '<span class="tag rouge">Bloqué</span>' : '<span class="tag vert">Actif</span>') + '</div></div>');
+  const res = d.resultats || [];
+  html.push('<div class="d-sec">Derniers résultats (' + res.length + ')</div>');
+  html.push(res.length ? res.slice(0, 12).map(r =>
+    '<div class="d-row"><div class="d-t">' + esc((r.question || r.titre || 'Exercice #' + r.id).slice(0, 110))
+    + '<br><span class="muted">' + esc(r.sujet_code || '') + (r.niveau ? ' · ' + esc(r.niveau) : '') + (r.difficulte ? ' · ' + esc(r.difficulte) : '') + '</span></div>'
+    + '<div class="d-m">' + (r.correct ? '<span class="tag vert">✔ ' + esc(r.score) + '</span>' : '<span class="tag rouge">✘ ' + esc(r.score) + '</span>')
+    + '<br>' + esc(ago(r.date) || fmtDate(r.date)) + '</div></div>').join('')
+    : '<div class="d-empty">Aucun exercice fait pour le moment.</div>');
+  const qz = d.quiz || [];
+  html.push('<div class="d-sec">Quiz (' + qz.length + ')</div>');
+  html.push(qz.length ? qz.slice(0, 10).map(q =>
+    '<div class="d-row"><div class="d-t">Quiz — score <b>' + esc(q.score) + ' / ' + esc(q.total) + '</b></div>'
+    + '<div class="d-m">' + esc(ago(q.date) || fmtDate(q.date)) + '</div></div>').join('')
+    : '<div class="d-empty">Aucun quiz joué.</div>');
+  const us = d.usages || [];
+  html.push('<div class="d-sec">Activité par jour</div>');
+  html.push(us.length ? us.slice(0, 7).map(u =>
+    '<div class="d-row"><div class="d-t"><b>' + esc(u.date) + '</b> — 🤖 ' + (u.ia_count || 0) + ' IA · 📸 ' + (u.photo_count || 0)
+    + ' · ✍️ ' + (u.correct_count || 0) + ' · 📝 ' + (u.ex_count || 0) + ' exercice(s)</div></div>').join('')
+    : '<div class="d-empty">Aucune activité enregistrée.</div>');
+  const jr = d.journal || [];
+  html.push('<div class="d-sec">Journal du compte</div>');
+  html.push(jr.length ? jr.slice(0, 15).map(j =>
+    '<div class="d-row"><div class="d-t">' + esc(j.action) + (j.detail ? ' · ' + esc(j.detail) : '') + '</div>'
+    + '<div class="d-m">' + esc(ago(j.date) || fmtDate(j.date)) + '</div></div>').join('')
+    : '<div class="d-empty">Aucun événement.</div>');
+  $('dBody').innerHTML = html.join('');
+}
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeUser(); });
 </script>
+
+<!-- TIROIR FICHE ELEVE -->
+<div class="drawer-bg" id="drawerBg" onclick="closeUser()"></div>
+<aside class="drawer" id="drawer" aria-hidden="true">
+  <div class="drawer-head">
+    <div class="avatar" id="dAv">?</div>
+    <div>
+      <div class="dh-nom" id="dNom">—</div>
+      <div class="dh-sub" id="dSub">—</div>
+    </div>
+    <button class="drawer-close" onclick="closeUser()" title="Fermer">✕</button>
+  </div>
+  <div class="drawer-body" id="dBody"><div class="d-empty">Chargement…</div></div>
+</aside>
+
 </body>
 </html>
