@@ -24,6 +24,19 @@ def _mot_de_passe_admin():
     v = (os.environ.get("ECOLEMAX_ADMIN_PASSWORD") or "").strip()
     return v or "ecolemax2026"
 
+# ── Authentification administrateur ───────────────────────────────────────────
+# Le propriétaire a demandé que « ecolemax2026 » reste le mot de passe par
+# défaut du tableau de bord. Si une variable d'environnement ADMIN_PASSWORD est
+# définie sur l'hébergeur avec une autre valeur, les DEUX mots de passe sont
+# acceptés : celui de l'hébergeur ET le mot de passe par défaut.
+ADMIN_MDP_SECOURS = "ecolemax2026"
+
+
+def admin_mdp_ok(valeur):
+    v = valeur or ""
+    return v == ADMIN_PASSWORD or v == ADMIN_MDP_SECOURS
+
+
 # === Twilio SMS ===
 TWILIO_ACCOUNT_SID = os.environ.get("TWILIO_ACCOUNT_SID", "")
 TWILIO_AUTH_TOKEN = os.environ.get("TWILIO_AUTH_TOKEN", "")
@@ -1716,8 +1729,8 @@ def health():
     return jsonify({
         "status": "ok",
         "service": "ecolemax",
-        "version": "2.5.0",
-        "build": "v4-2026-12-24",
+        "version": "2.6.1",
+        "build": "v7-2026-12-24",
         "time": now(),
         "uptime_s": int(time.time() - DEMARRE_A),
         "uptime_h": round((time.time() - DEMARRE_A) / 3600.0, 2),
@@ -2531,7 +2544,7 @@ def api_change_plan():
 def api_payment_confirm():
     # SÉCURITÉ : la confirmation d'un paiement est réservée à l'administration.
     # Un élève ne peut donc plus activer un abonnement sans avoir payé.
-    if request.headers.get("X-Admin-Password", "") != ADMIN_PASSWORD:
+    if not admin_mdp_ok(request.headers.get("X-Admin-Password", "")):
         return jsonify({"erreur": "La confirmation est réservée à l'administrateur"}), 403
     u = get_user_by_token(request)
     data = request.get_json(silent=True) or {}
@@ -2567,7 +2580,7 @@ def api_payment_confirm():
 
 @app.route("/api/payment/test", methods=["POST"])
 def api_payment_test():
-    if request.headers.get("X-Admin-Password","") != ADMIN_PASSWORD:
+    if not admin_mdp_ok(request.headers.get("X-Admin-Password", "")):
         return jsonify({"erreur":"Non autorisé"}), 403
     data = request.get_json(silent=True) or {}
     method = data.get("method","wave")
@@ -2586,7 +2599,7 @@ def api_payment_test():
 @app.route("/api/admin/cles/etat")
 def api_admin_cles_etat():
     """Diagnostic : fichiers secrets vus par le serveur + clés effectivement chargées."""
-    if request.headers.get("X-Admin-Password", "") != ADMIN_PASSWORD:
+    if not admin_mdp_ok(request.headers.get("X-Admin-Password", "")):
         return jsonify({"erreur": "Non autorisé"}), 401
     import glob as _glob
     fichiers = {}
@@ -2604,7 +2617,7 @@ def api_admin_cles_etat():
 
 @app.route("/api/admin/reglages", methods=["GET"])
 def api_admin_reglages_get():
-    if request.headers.get("X-Admin-Password", "") != ADMIN_PASSWORD:
+    if not admin_mdp_ok(request.headers.get("X-Admin-Password", "")):
         return jsonify({"erreur": "Non autorisé"}), 401
     def masque(v):
         if not v:
@@ -2624,7 +2637,7 @@ def api_admin_reglages_get():
 @app.route("/api/admin/reglages/restore", methods=["POST"])
 def api_admin_reglages_restore():
     """Restaure plusieurs clés d'un coup (utilisé par le dashboard après un déploiement)."""
-    if request.headers.get("X-Admin-Password", "") != ADMIN_PASSWORD:
+    if not admin_mdp_ok(request.headers.get("X-Admin-Password", "")):
         return jsonify({"erreur": "Non autorisé"}), 401
     data = request.get_json(silent=True) or {}
     cles = data.get("cles") or {}
@@ -2640,7 +2653,7 @@ def api_admin_reglages_restore():
 
 @app.route("/api/admin/reglage", methods=["POST"])
 def api_admin_reglage_set():
-    if request.headers.get("X-Admin-Password", "") != ADMIN_PASSWORD:
+    if not admin_mdp_ok(request.headers.get("X-Admin-Password", "")):
         return jsonify({"erreur": "Non autorisé"}), 401
     data = request.get_json(silent=True) or {}
     cle = (data.get("cle") or "").strip().upper()
@@ -2656,7 +2669,7 @@ def api_admin_reglage_set():
 @app.route("/api/admin/reglage/test", methods=["POST"])
 def api_admin_reglage_test():
     """Teste la traduction réelle dans 4 langues et renvoie le moteur utilisé."""
-    if request.headers.get("X-Admin-Password", "") != ADMIN_PASSWORD:
+    if not admin_mdp_ok(request.headers.get("X-Admin-Password", "")):
         return jsonify({"erreur": "Non autorisé"}), 401
     res = {}
     phrases = [
@@ -2716,7 +2729,7 @@ def _sonde_fournisseur(nom):
 @app.route("/api/diag/moteurs")
 def api_diag_moteurs():
     """Diagnostic : quels moteurs de traduction répondent depuis ce serveur."""
-    if request.headers.get("X-Admin-Password","") != ADMIN_PASSWORD:
+    if not admin_mdp_ok(request.headers.get("X-Admin-Password", "")):
         return jsonify({"erreur":"Non autorisé"}), 403
     resultat = {}
     resultat["groq"] = _sonde_fournisseur("groq")
@@ -2769,7 +2782,7 @@ def api_diag_moteurs():
 
 @app.route("/api/admin/stats")
 def api_admin_stats():
-    if request.headers.get("X-Admin-Password","") != ADMIN_PASSWORD:
+    if not admin_mdp_ok(request.headers.get("X-Admin-Password", "")):
         return jsonify({"erreur":"Non autorisé"}), 403
     c = db()
     total_users = c.execute("SELECT COUNT(*) FROM users").fetchone()[0]
@@ -2784,7 +2797,7 @@ def api_admin_stats():
 @app.route("/api/admin/backup")
 def api_admin_backup():
     """Sauvegarde complète de la base de données (dump SQL téléchargeable)."""
-    if request.headers.get("X-Admin-Password","") != ADMIN_PASSWORD:
+    if not admin_mdp_ok(request.headers.get("X-Admin-Password", "")):
         return jsonify({"erreur":"Non autorisé"}), 403
     c = db()
     dump = "\n".join(c.iterdump())
@@ -2804,7 +2817,7 @@ def _user_public(row):
 
 @app.route("/api/admin/users")
 def api_admin_users():
-    if request.headers.get("X-Admin-Password","") != ADMIN_PASSWORD:
+    if not admin_mdp_ok(request.headers.get("X-Admin-Password", "")):
         return jsonify({"erreur":"Non autorisé"}), 403
     c = db()
     rows = c.execute("""SELECT u.*, a.plan_code, COALESCE(p.nom, a.plan_code) AS plan_nom,
@@ -2819,7 +2832,7 @@ def api_admin_users():
 
 @app.route("/api/admin/user/block", methods=["POST"])
 def api_admin_user_block():
-    if request.headers.get("X-Admin-Password","") != ADMIN_PASSWORD:
+    if not admin_mdp_ok(request.headers.get("X-Admin-Password", "")):
         return jsonify({"erreur":"Non autorisé"}), 403
     data = request.get_json(silent=True) or {}
     uid = data.get("user_id")
@@ -2835,7 +2848,7 @@ def api_admin_user_block():
 
 @app.route("/api/admin/user/delete", methods=["POST"])
 def api_admin_user_delete():
-    if request.headers.get("X-Admin-Password","") != ADMIN_PASSWORD:
+    if not admin_mdp_ok(request.headers.get("X-Admin-Password", "")):
         return jsonify({"erreur":"Non autorisé"}), 403
     data = request.get_json(silent=True) or {}
     uid = data.get("user_id")
@@ -2858,7 +2871,7 @@ def api_admin_user_delete():
 
 @app.route("/api/admin/abonnements")
 def api_admin_abonnements():
-    if request.headers.get("X-Admin-Password","") != ADMIN_PASSWORD:
+    if not admin_mdp_ok(request.headers.get("X-Admin-Password", "")):
         return jsonify({"erreur":"Non autorisé"}), 403
     c = db()
     rows = c.execute("SELECT * FROM abonnements ORDER BY debut DESC").fetchall()
@@ -2867,7 +2880,7 @@ def api_admin_abonnements():
 
 @app.route("/api/admin/paiements")
 def api_admin_paiements():
-    if request.headers.get("X-Admin-Password","") != ADMIN_PASSWORD:
+    if not admin_mdp_ok(request.headers.get("X-Admin-Password", "")):
         return jsonify({"erreur":"Non autorisé"}), 403
     c = db()
     rows = c.execute("SELECT * FROM paiements ORDER BY created_at DESC").fetchall()
@@ -2876,7 +2889,7 @@ def api_admin_paiements():
 
 @app.route("/api/admin/abonnement/control")
 def api_admin_abonnement_control():
-    if request.headers.get("X-Admin-Password","") != ADMIN_PASSWORD:
+    if not admin_mdp_ok(request.headers.get("X-Admin-Password", "")):
         return jsonify({"erreur":"Non autorisé"}), 403
     c = db()
     expired = c.execute("SELECT * FROM abonnements WHERE statut='actif' AND (expire='' OR date(expire)<date('now'))").fetchall()
@@ -2891,7 +2904,7 @@ def api_admin_abonnement_control():
 
 @app.route("/api/admin/abonnement/confirm", methods=["POST"])
 def api_admin_abonnement_confirm():
-    if request.headers.get("X-Admin-Password","") != ADMIN_PASSWORD:
+    if not admin_mdp_ok(request.headers.get("X-Admin-Password", "")):
         return jsonify({"erreur":"Non autorisé"}), 403
     data = request.get_json(silent=True) or {}
     uid = data.get("user_id")
@@ -2912,7 +2925,7 @@ def api_admin_abonnement_confirm():
 
 @app.route("/api/admin/abonnement/reject", methods=["POST"])
 def api_admin_abonnement_reject():
-    if request.headers.get("X-Admin-Password","") != ADMIN_PASSWORD:
+    if not admin_mdp_ok(request.headers.get("X-Admin-Password", "")):
         return jsonify({"erreur":"Non autorisé"}), 403
     data = request.get_json(silent=True) or {}
     aid = data.get("abonnement_id")
@@ -2934,7 +2947,7 @@ def api_admin_abonnement_reject():
 
 @app.route("/api/admin/abonnement/suspend", methods=["POST"])
 def api_admin_abonnement_suspend():
-    if request.headers.get("X-Admin-Password","") != ADMIN_PASSWORD:
+    if not admin_mdp_ok(request.headers.get("X-Admin-Password", "")):
         return jsonify({"erreur":"Non autorisé"}), 403
     data = request.get_json(silent=True) or {}
     aid = data.get("abonnement_id")
@@ -2954,7 +2967,7 @@ def api_admin_abonnement_suspend():
 @app.route("/api/admin/abonnement/confirmer_id", methods=["POST"])
 def api_admin_abonnement_confirmer_id():
     """Confirme un abonnement par son identifiant (bouton du tableau de bord)."""
-    if request.headers.get("X-Admin-Password","") != ADMIN_PASSWORD:
+    if not admin_mdp_ok(request.headers.get("X-Admin-Password", "")):
         return jsonify({"erreur":"Non autorisé"}), 403
     data = request.get_json(silent=True) or {}
     aid = data.get("abonnement_id")
@@ -2996,7 +3009,7 @@ def api_admin_abonnement_confirmer_id():
 @app.route("/api/admin/abonnement/create", methods=["POST"])
 def api_admin_abonnement_create():
     """Crée/active manuellement un abonnement pour un élève (contrôle admin)."""
-    if request.headers.get("X-Admin-Password","") != ADMIN_PASSWORD:
+    if not admin_mdp_ok(request.headers.get("X-Admin-Password", "")):
         return jsonify({"erreur":"Non autorisé"}), 403
     data = request.get_json(silent=True) or {}
     uid = data.get("user_id")
@@ -3018,7 +3031,7 @@ def api_admin_abonnement_create():
 
 @app.route("/api/admin/matieres")
 def api_admin_matieres():
-    if request.headers.get("X-Admin-Password","") != ADMIN_PASSWORD:
+    if not admin_mdp_ok(request.headers.get("X-Admin-Password", "")):
         return jsonify({"erreur":"Non autorisé"}), 403
     c = db()
     sujets = c.execute("SELECT * FROM sujets ORDER BY ordre").fetchall()
@@ -3029,7 +3042,7 @@ def api_admin_matieres():
 
 @app.route("/api/admin/notifications")
 def api_admin_notifications():
-    if request.headers.get("X-Admin-Password","") != ADMIN_PASSWORD:
+    if not admin_mdp_ok(request.headers.get("X-Admin-Password", "")):
         return jsonify({"erreur":"Non autorisé"}), 403
     c = db()
     rows = c.execute("SELECT * FROM notifications ORDER BY date DESC LIMIT 100").fetchall()
@@ -3038,7 +3051,7 @@ def api_admin_notifications():
 
 @app.route("/api/admin/supports")
 def api_admin_supports():
-    if request.headers.get("X-Admin-Password","") != ADMIN_PASSWORD:
+    if not admin_mdp_ok(request.headers.get("X-Admin-Password", "")):
         return jsonify({"erreur":"Non autorisé"}), 403
     c = db()
     rows = c.execute("SELECT * FROM supports ORDER BY date DESC").fetchall()
@@ -3047,7 +3060,7 @@ def api_admin_supports():
 
 @app.route("/api/admin/rapports")
 def api_admin_rapports():
-    if request.headers.get("X-Admin-Password","") != ADMIN_PASSWORD:
+    if not admin_mdp_ok(request.headers.get("X-Admin-Password", "")):
         return jsonify({"erreur":"Non autorisé"}), 403
     c = db()
     total_users = c.execute("SELECT COUNT(*) FROM users").fetchone()[0]
@@ -3289,7 +3302,7 @@ def api_contact():
 
 @app.route("/api/admin/contacts/<int:cid>/traiter", methods=["POST"])
 def api_admin_contact_traiter(cid):
-    if request.headers.get("X-Admin-Password","") != ADMIN_PASSWORD:
+    if not admin_mdp_ok(request.headers.get("X-Admin-Password", "")):
         return jsonify({"erreur":"Non autorisé"}), 403
     c = db()
     c.execute("UPDATE contact_messages SET statut='traite' WHERE id=?", (cid,))
@@ -3459,7 +3472,7 @@ def generate_quiz_local(categorie, difficulte):
 
 @app.route("/api/admin/exercises/generate", methods=["POST"])
 def api_admin_exercises_generate():
-    if request.headers.get("X-Admin-Password","") != ADMIN_PASSWORD:
+    if not admin_mdp_ok(request.headers.get("X-Admin-Password", "")):
         return jsonify({"erreur":"Authentification requise"}), 403
     data = request.get_json(silent=True) or {}
     sujet = data.get("sujet","math")
@@ -3504,7 +3517,7 @@ def api_admin_exercises_generate():
 
 @app.route("/api/admin/quiz/generate", methods=["POST"])
 def api_admin_quiz_generate():
-    if request.headers.get("X-Admin-Password","") != ADMIN_PASSWORD:
+    if not admin_mdp_ok(request.headers.get("X-Admin-Password", "")):
         return jsonify({"erreur":"Authentification requise"}), 403
     data = request.get_json(silent=True) or {}
     categorie = data.get("categorie","Maths")
@@ -3549,7 +3562,7 @@ def api_admin_quiz_generate():
 
 @app.route("/api/admin/exercises", methods=["GET","POST","DELETE"])
 def api_admin_exercises():
-    if request.headers.get("X-Admin-Password","") != ADMIN_PASSWORD:
+    if not admin_mdp_ok(request.headers.get("X-Admin-Password", "")):
         return jsonify({"erreur":"Authentification requise"}), 403
     c = db()
     if request.method == "GET":
@@ -3587,7 +3600,7 @@ def api_admin_exercises():
 
 @app.route("/api/admin/quiz", methods=["GET","POST","DELETE"])
 def api_admin_quiz():
-    if request.headers.get("X-Admin-Password","") != ADMIN_PASSWORD:
+    if not admin_mdp_ok(request.headers.get("X-Admin-Password", "")):
         return jsonify({"erreur":"Authentification requise"}), 403
     c = db()
     if request.method == "GET":
@@ -3669,9 +3682,19 @@ def keepalive():
     """Ping du service toutes les 4 minutes pour qu'il ne se mette jamais en veille."""
     import fcntl
     import urllib.request as urlreq
-    url_service = (os.environ.get("RENDER_EXTERNAL_URL", "")
+    # URL publique du service : Render, Koyeb (KOYEB_PUBLIC_DOMAIN injecte par la
+    # plateforme), ou definie a la main avec APP_URL. Aucune valeur en dur : sur
+    # Koyeb l'ancienne valeur par defaut (onrender.com) pointait vers un autre site.
+    _dom_koyeb = (os.environ.get("KOYEB_PUBLIC_DOMAIN", "") or "").strip().strip("/")
+    if _dom_koyeb and not _dom_koyeb.startswith("http"):
+        _dom_koyeb = "https://" + _dom_koyeb
+    url_service = (os.environ.get("APP_URL", "")
+                   or os.environ.get("RENDER_EXTERNAL_URL", "")
                    or os.environ.get("RENDER_SERVICE_URL", "")
-                   or "https://ecolemax.onrender.com").rstrip("/")
+                   or _dom_koyeb).rstrip("/")
+    if not url_service:
+        print("[veille] desactivee : aucune URL publique connue (definir APP_URL)", flush=True)
+        return
     cible = url_service + "/health"
     time.sleep(30)  # laisser le serveur finir de démarrer
     while True:
@@ -3751,7 +3774,7 @@ def api_admin_sauvegarde():
 #  TEMPS RÉEL + GESTION ADMIN (ajout 2026-10-27)
 # ============================================================
 def _admin_ok():
-    return request.headers.get("X-Admin-Password","") == ADMIN_PASSWORD
+    return admin_mdp_ok(request.headers.get("X-Admin-Password", ""))
 
 # ─── Journal des erreurs serveur (visible depuis le dashboard) ───
 _JOURNAL_ERREURS = []
@@ -3989,7 +4012,7 @@ def api_admin_purge_test():
 @app.route("/api/admin/user/reset_password", methods=["POST"])
 def api_admin_user_reset_password():
     """L'administrateur génère un nouveau mot de passe temporaire pour un élève."""
-    if request.headers.get("X-Admin-Password","") != ADMIN_PASSWORD:
+    if not admin_mdp_ok(request.headers.get("X-Admin-Password", "")):
         return jsonify({"erreur":"Non autorisé"}), 403
     data = request.get_json(silent=True) or {}
     uid = data.get("user_id")
@@ -4012,7 +4035,7 @@ def api_admin_user_reset_password():
 @app.route("/api/admin/user/recovery_code", methods=["POST"])
 def api_admin_user_recovery_code():
     """Régénère un code de récupération pour un élève existant."""
-    if request.headers.get("X-Admin-Password","") != ADMIN_PASSWORD:
+    if not admin_mdp_ok(request.headers.get("X-Admin-Password", "")):
         return jsonify({"erreur":"Non autorisé"}), 403
     data = request.get_json(silent=True) or {}
     uid = data.get("user_id")

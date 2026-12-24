@@ -16,3 +16,8 @@ sauvegarde/*.enc
 sauvegarde/.jeton
 rapport_verif_live.json
 rapport_paiements.json
+
+# sorties de build Android
+android-studio/app/build/
+android-studio/build/
+android-studio/.gradle/
