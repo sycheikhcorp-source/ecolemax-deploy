@@ -14,3 +14,4 @@ apk-build/
 sauvegarde/etat.json
 sauvegarde/*.enc
 sauvegarde/.jeton
+rapport_verif_live.json
