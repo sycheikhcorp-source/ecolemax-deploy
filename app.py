@@ -1733,7 +1733,7 @@ def download_aab():
     return send_file(fp, mimetype="application/octet-stream",
                      as_attachment=True, download_name="EcoleMax.aab")
 
-APK_CANDIDATS = ("EcoleMax-1.0.2.apk", "EcoleMax.apk")
+APK_CANDIDATS = ("EcoleMax-1.0.3.apk", "EcoleMax-1.0.2.apk", "EcoleMax.apk")
 
 @app.route("/EcoleMax.apk")
 def apk():
@@ -1821,8 +1821,8 @@ def serve_html(filename):
                 _ko = int(round(_taille / 1024.0))
                 content = _re.sub(
                     r'<p class="info">Version [^<]*</p>',
-                    '<p class="info">Version 1.0.2 &middot; %d Ko &middot; Android 6 → Android 16 '
-                    '(signature v1+v2+v3)</p>' % _ko,
+                    '<p class="info">Version 1.0.3 &middot; %d Ko &middot; Android 6 → Android 16 '
+                    '(signature v1+v2+v3, build Gradle)</p>' % _ko,
                     content, count=1)
         except Exception:
             pass
@@ -4000,8 +4000,10 @@ def confidentialite():
     return serve_html("confidentialite.html")
 
 @app.route("/supprimer-compte")
+@app.route("/supprimer-compte.html")
 def page_supprimer_compte():
-    return serve_html("confidentialite.html")
+    """Page exigée par Google Play : demande de suppression de compte."""
+    return serve_html("supprimer-compte.html")
 
 @app.route('/catalogue')
 @app.route('/catalogue.html')

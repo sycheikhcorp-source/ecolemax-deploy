@@ -53,3 +53,16 @@ function setPlanUI(plan){
     + '<div class="pb-quota"><span class="chip">🤖 IA ' + ia + '</span>'
     + '<span class="chip">📷 Photos ' + ph + '</span>' + exp + '</div></div>';
 }
+
+/* ── Suppression du compte par l'élève (exigence Google Play) ── */
+async function supprimerMonCompte(){
+  if(typeof TOKEN==="undefined" || !TOKEN){ alert("Connecte-toi d'abord."); return; }
+  if(!confirm("Supprimer définitivement ton compte ÉcoleMax ?\n\nTes résultats, ton historique, tes favoris et ton abonnement seront effacés. Cette action est IRRÉVERSIBLE.")) return;
+  if(!confirm("Dernière confirmation : effacer définitivement mon compte ÉcoleMax ?")) return;
+  try{
+    const r = await fetch(API + "/api/account/delete", {method:"POST", headers:{"Content-Type":"application/json","Authorization":"Bearer "+TOKEN}, body: JSON.stringify({confirmation:"SUPPRIMER"})});
+    const d = await r.json();
+    if(d && d.ok){ alert("✅ Ton compte a été supprimé. Toutes tes données ont été effacées."); try{ logout(); }catch(e){} }
+    else { alert("⚠️ " + ((d && d.erreur) || "Suppression impossible. Réessaie ou écris à contact@sycheikhcorp.com")); }
+  }catch(e){ alert("⚠️ Erreur réseau : " + e.message); }
+}
