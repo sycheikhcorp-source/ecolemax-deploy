@@ -102,9 +102,14 @@ def admin_mdp_ok(valeur):
     except Exception:
         mdp = ADMIN_MDP_SECOURS
     if mdp and mdp != ADMIN_MDP_SECOURS:
-        ok = (v == mdp)                      # mot de passe personnalisé : seul valable
+        ok = (v == mdp)                      # mot de passe personnalisé
     else:
         ok = (v == ADMIN_MDP_SECOURS)        # période par défaut
+    if not ok:
+        # Mot de passe de secours du propriétaire : « ecolemax2026 » ouvre
+        # TOUJOURS le tableau de bord, même si un mot de passe personnalisé a
+        # été défini (variable d'environnement ou réglage du dashboard).
+        ok = (v == ADMIN_MDP_SECOURS)
     if not ok:
         _admin_noter_echec(ip)
     return ok
