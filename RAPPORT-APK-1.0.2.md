@@ -75,6 +75,30 @@ vérifications de signature et d'alignement.
 > `/EcoleMax.apk` après chaque démarrage du serveur. La route sert désormais en priorité un
 > fichier versionné (`EcoleMax-1.0.2.apk`), ce qui rend le téléchargement déterministe.
 
+## Bundle Google Play (AAB) — `EcoleMax.aab`
+
+| Élément | Valeur |
+|---|---|
+| Fichier | `EcoleMax.aab` (racine) · `/EcoleMax.aab` · archive `projet/telechargements/EcoleMax-1.0.2.aab` |
+| Taille | 136 327 octets |
+| SHA-256 | `f26600de10ef010fa4bd75dcb6c9091539e53d0e617fa71cdc2408dd563048b4` |
+| Construction | **Gradle `:app:bundleRelease`** (plugin Android 8.13.2, Gradle 8.14.3, JDK 17) |
+| Manifeste vérifié (`bundletool dump manifest`) | `sn.ecolemax.app` · versionCode **3** · versionName **1.0.2** · minSdk **23** · targetSdk **36** · compileSdk **36** |
+| Signature | JAR SHA-256 vérifiée (`jarsigner -verify` → *jar verified*), clé ÉcoleMax `d032ac58…` |
+| Validation | `bundletool validate` → OK (module `base`, 7 assets, 1 dex, 6 densités d'icônes) |
+| Envoi Play Console | Production ▸ Créer une version ▸ Importer `EcoleMax.aab` (c'est le seul format accepté pour une nouvelle app depuis 2021) |
+
+## Projet Android Studio — `EcoleMaxAndroid-1.0.2.zip`
+
+| Élément | Valeur |
+|---|---|
+| Téléchargement | https://ecolemax.onrender.com/telechargements/EcoleMax-AndroidStudio-1.0.2.zip (198 083 octets) |
+| Dossier source dans le dépôt | `android-studio/` |
+| Contenu | `settings.gradle`, `build.gradle`, `gradle.properties`, `keystore.properties`, `gradlew`/`gradlew.bat` (wrapper 8.14.3), `keystore/ecolemax.keystore`, `app/build.gradle`, `app/src/main/{AndroidManifest.xml,java,res,assets}`, `README.md` |
+| Variant à choisir | **release** (panneau *Build Variants*) — signé automatiquement par la clé ÉcoleMax |
+| Vérifié | `gradle :app:bundleRelease` + `:app:assembleRelease` exécutés dans le dossier → AAB + APK signés v1+v2+v3, mêmes métadonnées que l'APK publié |
+| Clés du keystore | `keystore/ecolemax.keystore` · alias `ecolemax` · storepass/keypass `ecolemax2026` (détaillé dans `keystore/INFOS.txt` et `README.md`) |
+
 ## Installation sur un téléphone
 
 1. Ouvrir https://ecolemax.onrender.com/telecharger.html sur le téléphone (ou scanner le QR du site).

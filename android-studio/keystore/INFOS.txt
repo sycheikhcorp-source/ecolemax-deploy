@@ -1,0 +1,16 @@
+CLÉ DE SIGNATURE ÉCOLEMAX
+=========================
+Fichier      : ecolemax.keystore  (type JKS)
+Alias        : ecolemax
+Mot de passe keystore : ecolemax2026
+Mot de passe clé      : ecolemax2026
+Certificat   : CN=EcoleMax, OU=Mobile, O=EcoleMax, L=Dakar, C=SN
+Empreinte SHA-256 : d032ac58744e0948b468ed621b486aac0fae708d8853a9cf3a912151bc55dd05
+
+C'est la clé d'origine d'ÉcoleMax : les versions 1.0.0, 1.0.1 et 1.0.2 (APK publiés)
+ont été signées avec elle. La conserver permet de mettre à jour l'application
+sans désinstallation.
+
+ATTENTION : ce keystore est déjà présent dans l'historique public du dépôt GitHub.
+Pour Google Play, il est conseillé d'activer « Play App Signing » et de créer une
+nouvelle clé d'upload (commande keytool dans README.md, section 3).

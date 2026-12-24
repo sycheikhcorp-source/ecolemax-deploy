@@ -1,0 +1,66 @@
+plugins {
+    id 'com.android.application'
+}
+
+// Identifiants de signature lus dans keystore.properties (à la racine du projet)
+def keystoreProps = new Properties()
+def keystorePropsFile = rootProject.file("keystore.properties")
+if (keystorePropsFile.exists()) {
+    keystorePropsFile.withInputStream { keystoreProps.load(it) }
+}
+
+android {
+    namespace 'sn.ecolemax.app'
+    compileSdk 36
+    buildToolsVersion "36.0.0"
+
+    defaultConfig {
+        applicationId "sn.ecolemax.app"
+        minSdk 23
+        targetSdk 36
+        versionCode 3
+        versionName "1.0.2"
+    }
+
+    signingConfigs {
+        release {
+            def ksPath = keystoreProps.getProperty("storeFile", "keystore/ecolemax.keystore")
+            def ksFile = rootProject.file(ksPath)
+            if (ksFile.exists()) {
+                storeFile ksFile
+                storePassword keystoreProps.getProperty("storePassword", "")
+                keyAlias keystoreProps.getProperty("keyAlias", "ecolemax")
+                keyPassword keystoreProps.getProperty("keyPassword", "")
+            }
+            // Signatures v1 + v2 + v3 (Android 12+ exige v2 minimum)
+            enableV1Signing = true
+            enableV2Signing = true
+            enableV3Signing = true
+        }
+    }
+
+    buildTypes {
+        debug {
+            versionNameSuffix "-debug"
+        }
+        release {
+            minifyEnabled false
+            shrinkResources false
+            signingConfig signingConfigs.release
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    buildFeatures {
+        buildConfig false
+    }
+}
+
+dependencies {
+    // Aucune dépendance : l'application n'utilise que le framework Android (WebView).
+}
