@@ -3955,8 +3955,13 @@ init_db()
 import sauvegarde as _sauv
 
 GITHUB_REPO_SAUV = os.environ.get("GITHUB_REPO_SAUV", "sycheikhcorp-source/ecolemax-deploy")
+try:
+    _SAUV_INTERVALLE = max(15, int(os.environ.get("SAUV_INTERVALLE", "120")))
+except Exception:
+    _SAUV_INTERVALLE = 120
 _SAUVEGARDE = _sauv.Sauvegarde(DB_PATH, GITHUB_REPO_SAUV,
-                               lambda: cle_api("GITHUB_TOKEN") or _sauv.jeton_fichier())
+                               lambda: cle_api("GITHUB_TOKEN") or _sauv.jeton_fichier(),
+                               intervalle=_SAUV_INTERVALLE)
 
 
 def _sauvegarde_boot():
