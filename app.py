@@ -1903,6 +1903,10 @@ def serve_html(filename):
         return Response("404 Not Found", status=404, mimetype="text/html")
     with open(fp, "r", encoding="utf-8") as f:
         content = f.read()
+    # Garde-fou domaine : toute adresse *.koyeb.app renvoie 404 (aucun service actif)
+    # -> on force le domaine officiel ecolemax.onrender.com dans les pages servies.
+    if "koyeb.app" in content:
+        content = re.sub(r"[a-z0-9-]+\.koyeb\.app", "ecolemax.onrender.com", content)
     # Injecter l'URL API absolute — gère plusieurs formats
     api_url = request.host_url.rstrip("/")
     # Format 1: const API = window.__ECOLEMAX_API__ || "";
