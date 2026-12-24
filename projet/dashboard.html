@@ -345,6 +345,8 @@ tbody tr.nouveau{animation:rowNew 3s ease}
       <button class="on" data-v="apercu">Vue d'ensemble</button>
       <button data-v="inscriptions">Inscriptions <span id="nInsc"></span></button>
       <button data-v="abonnes">Abonnés</button>
+      <button data-v="rappels">Rappels &amp; renouvellement <span id="nRappels"></span></button>
+      <button data-v="plans">Tarifs</button>
       <button data-v="paiements">Paiements</button>
       <button data-v="utilisateurs">Utilisateurs</button>
       <button data-v="journal">Journal <span id="nLogs"></span></button>
@@ -439,6 +441,43 @@ tbody tr.nouveau{animation:rowNew 3s ease}
           <thead><tr><th>Élève</th><th>Formule</th><th>Canal</th><th>Statut</th><th>Début</th><th>Expiration</th><th>Montant</th><th>Contrôle</th></tr></thead>
           <tbody id="tb-abonnes"></tbody>
         </table></div>
+      </div>
+    </div>
+
+    <!-- RAPPELS & RENOUVELLEMENT -->
+    <div class="view" id="v-rappels">
+      <div class="card">
+        <div class="card-head"><div class="card-title">⏰ Échéances &amp; renouvellements</div><span class="card-badge" id="badge-ech">—</span></div>
+        <div class="toolbar">
+          <button class="btn-sm primary" onclick="rappelerTous(3)">📨 Rappeler tous (≤ 3 jours)</button>
+          <button class="btn-sm" onclick="rappelerTous(7)">Rappeler tous (≤ 7 jours)</button>
+          <button class="btn-sm" onclick="loadEcheances()">Actualiser</button>
+          <span class="muted" id="echInfo"></span>
+        </div>
+        <div class="tbl-wrap"><table>
+          <thead><tr><th>Élève</th><th>Formule</th><th>Expiration</th><th>Reste</th><th>Statut</th><th>Actions</th></tr></thead>
+          <tbody id="tb-echeances"></tbody>
+        </table></div>
+        <div class="card-body">
+          <p class="muted" style="margin:0">Les rappels partent <strong>automatiquement</strong> à J-3, J-1 et le jour de l'expiration
+          (notification dans l'application de l'élève). Les boutons ci-dessus envoient un rappel immédiat. « Renouveler »
+          prolonge l'abonnement à partir de sa date de fin actuelle : l'élève ne perd aucun jour s'il renouvelle avant l'échéance.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- TARIFS -->
+    <div class="view" id="v-plans">
+      <div class="card">
+        <div class="card-head"><div class="card-title">💠 Tarifs des abonnements</div><span class="card-badge" id="badge-plans">—</span></div>
+        <div class="card-body">
+          <p class="muted" style="margin:0 0 12px">Ces prix s'appliquent <strong>partout</strong> : site public, application élève et
+          tableau de bord (tous lisent la même source). Une modification enregistrée ici est visible immédiatement.</p>
+          <div class="tbl-wrap"><table>
+            <thead><tr><th>Plan</th><th>Nom affiché</th><th>Prix (FCFA)</th><th>Durée (jours)</th><th>Questions IA/jour</th><th>Photos/jour</th><th>Tranches</th><th></th></tr></thead>
+            <tbody id="tb-plans"></tbody>
+          </table></div>
+        </div>
       </div>
     </div>
 
@@ -628,6 +667,8 @@ $('nav').addEventListener('click', ev => {
   document.querySelectorAll('.view').forEach(v => v.classList.remove('on'));
   const v = $('v-' + b.dataset.v);
   if (v) v.classList.add('on');
+  if (b.dataset.v === 'rappels') loadEcheances();
+  if (b.dataset.v === 'plans') loadPlans();
 });
 
 /* ---------------- LIVE ---------------- */
@@ -636,6 +677,8 @@ function startLive(){
   try { restaurerCles(); } catch(e){}
   try { loadKeys(); } catch(e){}
   try { loadLogs(); } catch(e){}
+  try { loadPlans(); } catch(e){}
+  try { loadEcheances(); } catch(e){}
   if (timer) clearInterval(timer);
   timer = setInterval(refresh, 5000);
 }
@@ -693,6 +736,13 @@ async function refresh(){
     renderAll(d);
     const vueJournal = $('v-journal');
     if (vueJournal && vueJournal.classList.contains('on') && (++_tickLogs % 3 === 0)) loadLogs();
+    const vueRappels = $('v-rappels');
+    if (vueRappels && vueRappels.classList.contains('on') && (++_tickRappels % 3 === 0)) loadEcheances();
+    if ($('nRappels') && ECHEANCES && ECHEANCES.compteurs) {
+      const n = (ECHEANCES.compteurs.sous_3j || 0) + (ECHEANCES.compteurs.aujourdhui || 0) +
+                (ECHEANCES.compteurs.expires || 0);
+      $('nRappels').textContent = n ? n : '';
+    }
   } catch (err) {
     if (err.message !== 'Session expirée') {
       $('liveBox').classList.add('dead');
@@ -705,14 +755,136 @@ async function refresh(){
 async function aboAction(action, abonnementId){
   const libelle = {confirmer_id:'activer', reject:'refuser', suspend:'suspendre'}[action] || action;
   try {
-    const r = await api('/api/admin/abonnement/' + action, {
+    // api() renvoie déjà l'objet JSON (ne pas rappeler .json() dessus)
+    const d = await api('/api/admin/abonnement/' + action, {
       method:'POST', headers:{'Content-Type':'application/json'},
       body: JSON.stringify({abonnement_id: abonnementId})
     });
-    const d = await r.json();
-    if (d.ok) { toast('✅ Abonnement ' + libelle + ' · ' + (d.message || d.statut || ''), ''); await refresh(); }
-    else toast('⚠️ ' + (d.erreur || 'Action impossible'), '');
-  } catch(e) { toast('⚠️ Erreur réseau', ''); }
+    if (d && (d.ok || d.statut)) { toast('✅ Abonnement ' + libelle + ' · ' + (d.message || d.statut || ''), ''); await refresh(); loadEcheances(); }
+    else toast('⚠️ ' + ((d && d.erreur) || 'Action impossible'), '');
+  } catch(e) { toast('⚠️ Erreur : ' + e.message, 'err'); }
+}
+
+/* ---------------- RAPPELS & RENOUVELLEMENT ---------------- */
+let ECHEANCES = null;
+let _tickRappels = 0;
+async function loadEcheances(){
+  try {
+    const d = await api('/api/admin/abonnements/echeances');
+    if (!d || !d.ok) return;
+    ECHEANCES = d;
+    renderEcheances();
+  } catch(e){}
+}
+function renderEcheances(){
+  const tb = $('tb-echeances'); if (!tb || !ECHEANCES) return;
+  const groupe = (liste, cat) => (liste || []).map(x => Object.assign({}, x, {cat: cat}));
+  const lignes = [].concat(
+    groupe(ECHEANCES.expires, 'expire'),
+    groupe(ECHEANCES.aujourdhui, 'jour'),
+    groupe(ECHEANCES.sous_3j, 'j3'),
+    groupe(ECHEANCES.sous_7j, 'j7')
+  ).sort((a, b) => (a.jours_restants || 0) - (b.jours_restants || 0));
+
+  $('badge-ech').textContent = lignes.length + ' abonnement(s) à surveiller';
+  if ($('echInfo')) {
+    const c = ECHEANCES.compteurs || {};
+    $('echInfo').textContent = (c.expires || 0) + ' expiré(s) · ' + (c.sous_3j || 0) +
+      ' sous 3 j · ' + (c.en_attente || 0) + ' en attente · ' + (ECHEANCES.rappels_du_jour || 0) +
+      ' rappel(s) envoyé(s) aujourd\'hui';
+  }
+  const reste = j => j == null ? '—' : (j < 0 ? '<span class="tag rouge">expiré depuis ' + Math.abs(j) + ' j</span>'
+    : j === 0 ? '<span class="tag orange">aujourd\'hui</span>'
+    : '<span class="tag ' + (j <= 3 ? 'orange' : 'gris') + '">dans ' + j + ' j</span>');
+  const tag = c => ({expire:'<span class="tag rouge">Expiré</span>', jour:'orange', j3:'orange', j7:'gris'}[c]);
+  tb.innerHTML = lignes.length
+    ? lignes.map(a => `<tr>
+        <td><div class="u-pseudo"><div class="avatar">${esc(initials(a.pseudo))}</div>${esc(a.pseudo || '#' + a.user_id)}</div>
+            <div class="muted" style="font-size:11px">${esc(a.email || '')}</div></td>
+        <td><span class="tag violet">${esc(a.plan_nom || a.plan_code || '—')}</span></td>
+        <td class="muted">${esc(fmtDate(a.expire))}</td>
+        <td>${reste(a.jours_restants)}</td>
+        <td>${statutTag(a.statut)}</td>
+        <td style="white-space:nowrap">
+          <button class="mini" onclick="rappelUn(${a.user_id})">📨 Rappel</button>
+          <button class="mini ok" onclick="renouvelerAbo(${a.user_id},'${esc(a.plan_code || '')}')">🔄 Renouveler</button>
+        </td></tr>`).join('')
+    : emptyRow(6, 'Aucun abonnement à renouveler pour le moment');
+}
+async function renouvelerAbo(userId, code){
+  const p = (PLANS_ADMIN || []).find(x => x.code === code) || {};
+  const jours = p.duree_jours || 30;
+  if (!confirm('Renouveler « ' + (p.nom || code) + ' » pour ' + jours + ' jour(s) — ' +
+               nf(p.prix || 0) + ' FCFA ?\n\nL\'abonnement sera prolongé à partir de sa date de fin actuelle.')) return;
+  try {
+    const d = await api('/api/admin/abonnement/renouveler', {method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({user_id: userId, plan: code})});
+    if (d.ok) { toast('✅ ' + d.message); loadEcheances(); refresh(); }
+    else toast('⚠️ ' + (d.erreur || 'Renouvellement impossible'), 'err');
+  } catch(e){ toast('Erreur : ' + e.message, 'err'); }
+}
+async function rappelUn(userId){
+  try {
+    const d = await api('/api/admin/abonnement/rappel', {method:'POST',
+      headers:{'Content-Type':'application/json'}, body: JSON.stringify({user_id: userId})});
+    toast(d.envoyes ? '📨 Rappel envoyé à l\'élève' : 'ℹ️ Déjà rappelé aujourd\'hui', d.envoyes ? '' : 'info');
+    loadEcheances();
+  } catch(e){ toast('Erreur : ' + e.message, 'err'); }
+}
+async function rappelerTous(jours){
+  if (!confirm('Envoyer un rappel à tous les élèves dont l\'abonnement expire dans ' + jours +
+               ' jour(s) ou a déjà expiré ?')) return;
+  try {
+    const d = await api('/api/admin/abonnement/rappel', {method:'POST',
+      headers:{'Content-Type':'application/json'}, body: JSON.stringify({tous: true, jours: jours})});
+    toast('📨 ' + (d.message || 'Rappels envoyés'));
+    loadEcheances();
+  } catch(e){ toast('Erreur : ' + e.message, 'err'); }
+}
+
+/* ---------------- TARIFS ---------------- */
+let PLANS_ADMIN = [];
+async function loadPlans(){
+  try {
+    const d = await api('/api/admin/plans');
+    if (!d || !d.plans) return;
+    PLANS_ADMIN = d.plans;
+    renderPlans();
+  } catch(e){}
+}
+function renderPlans(){
+  const tb = $('tb-plans'); if (!tb) return;
+  const inp = (f, v, w, pas) => '<input data-f="' + f + '" type="number" min="0"' +
+    (pas ? ' step="' + pas + '"' : '') + ' value="' + v + '" style="width:' + w + 'px;padding:6px;border:1px solid #dfe5ee;border-radius:8px">';
+  tb.innerHTML = PLANS_ADMIN.map(p => `<tr data-code="${esc(p.code)}">
+      <td><strong>${esc(p.code)}</strong></td>
+      <td><input data-f="nom" value="${esc(p.nom)}" style="width:100%;min-width:150px;padding:6px;border:1px solid #dfe5ee;border-radius:8px"></td>
+      <td>${inp('prix', p.prix, 90, 50)}</td>
+      <td>${inp('duree_jours', p.duree_jours, 70)}</td>
+      <td>${inp('limite_ia_jour', p.limite_ia_jour, 100)}</td>
+      <td>${inp('photo_jour', p.photo_jour, 65)}</td>
+      <td>${inp('nb_tranches', p.nb_tranches, 60)}${p.nb_tranches > 1
+            ? '<div class="muted" style="font-size:11px">' + nf(p.tranche_montant) + ' F × ' + p.nb_tranches + '</div>' : ''}</td>
+      <td><button class="btn-sm primary" onclick="savePlan('${esc(p.code)}')">Enregistrer</button></td>
+    </tr>`).join('');
+  if ($('badge-plans')) $('badge-plans').textContent = PLANS_ADMIN.length + ' plans';
+}
+async function savePlan(code){
+  const tr = document.querySelector('#tb-plans tr[data-code="' + code + '"]');
+  if (!tr) return;
+  const val = f => tr.querySelector('input[data-f="' + f + '"]').value;
+  const nb = Number(val('nb_tranches')) || 1;
+  const corps = {code: code, nom: val('nom'), prix: Number(val('prix')),
+    duree_jours: Number(val('duree_jours')), limite_ia_jour: Number(val('limite_ia_jour')),
+    photo_jour: Number(val('photo_jour')), nb_tranches: nb,
+    paiement_tranche: nb > 1 ? 'mensuel' : 'unique'};
+  try {
+    const d = await api('/api/admin/plans', {method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify(corps)});
+    if (d.ok) { toast('✅ ' + d.code + ' : ' + nf(d.prix) + ' FCFA / ' + d.duree_jours + ' jour(s)'); loadPlans(); }
+    else toast('⚠️ ' + (d.erreur || 'Erreur'), 'err');
+  } catch(e){ toast('Erreur : ' + e.message, 'err'); }
 }
 
 function renderAll(d){
@@ -879,10 +1051,14 @@ function renderUsers(){
         <td class="muted">${esc(u.email || '—')}</td>
         <td><span class="tag bleu">${esc(u.niveau || '—')}</span></td>
         <td class="muted">${esc(fmtDate(u.created_at))}</td>
-        <td><span class="tag gris">—</span></td>
+        <td>${u.plan_nom ? '<span class="tag violet">' + esc(u.plan_nom) + '</span>' +
+              (u.abo_expire ? '<div class="muted" style="font-size:10.5px">→ ' + esc(String(u.abo_expire).slice(0, 10)) + '</div>' : '')
+              : '<span class="tag gris">Aucun</span>'}</td>
         <td>${u.role === 'bloque' ? '<span class="tag rouge">Bloqué</span>' : '<span class="tag vert">Actif</span>'}</td>
         <td><div class="acts">
           <button class="act" onclick="resetPwd(${u.id},'${esc(u.pseudo)}')">Mot de passe</button>
+          ${u.plan_code && u.plan_code !== 'gratuit'
+            ? `<button class="act ok" onclick="renouvelerAbo(${u.id},'${esc(u.plan_code)}')">Renouveler</button>` : ''}
           ${u.role === 'bloque'
             ? `<button class="act ok" onclick="unblockUser(${u.id})">Débloquer</button>`
             : `<button class="act" onclick="blockUser(${u.id})">Bloquer</button>`}

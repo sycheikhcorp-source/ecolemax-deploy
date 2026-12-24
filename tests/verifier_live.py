@@ -9,7 +9,7 @@ Contrôles :
   1. /health contient la version 2.5.0+, le bloc "ia" et le fichier de sauvegarde chiffré
   2. Page d'accueil : bandeau « CREE PAR SYCHEIKHCORP »
   3. Routes nouvelles : /api/quiz/universel, /api/admin/logs, POST /api/change_plan
-  4. APK : /EcoleMax.apk et /EcoleMax-1.0.1.apk font exactement la taille attendue
+  4. APK : /EcoleMax.apk sert la derniere version, taille identique au fichier local
   5. IA hors-math : 12 questions factuelles — vérifie que la réponse contient le fait attendu
   6. Étudiant : inscription, connexion (pseudo en majuscules), chat IA, changement de plan
 """
@@ -74,14 +74,17 @@ noter("/api/admin/logs", st == 200 and isinstance(lg, dict) and "actions" in lg,
       (len(lg.get("actions", [])) if isinstance(lg, dict) else lg))
 
 print("=== 4. APK ===")
-attendu = None
-local = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "EcoleMax.apk")
-if os.path.isfile(local):
-    attendu = os.path.getsize(local)
-for p in ("/EcoleMax.apk", "/EcoleMax-1.0.1.apk"):
-    st, b = req(p, raw=True, timeout=120)
+# Chaque APK est comparé à SON fichier local (les archives 1.0.0/1.0.1/1.0.2 ont
+# des tailles différentes) ; /EcoleMax.apk doit servir la dernière version.
+RACINE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+for url, fichier in (("/EcoleMax.apk", "EcoleMax.apk"),
+                     ("/EcoleMax.apk", "EcoleMax-1.0.3.apk"),
+                     ("/EcoleMax-1.0.2.apk", "EcoleMax-1.0.2.apk")):
+    local = os.path.join(RACINE, fichier)
+    attendu = os.path.getsize(local) if os.path.isfile(local) else None
+    st, b = req(url, raw=True, timeout=120)
     taille = len(b) if isinstance(b, bytes) else 0
-    noter(p, st == 200 and (attendu is None or taille == attendu),
+    noter("%s == %s" % (url, fichier), st == 200 and (attendu is None or taille == attendu),
           "HTTP %s, %d octets%s" % (st, taille, (" (attendu %d)" % attendu) if attendu else ""))
 
 print("=== 5. IA hors-math ===")
@@ -128,9 +131,9 @@ for question, mots, debut in QUESTIONS:
     lignes_ia.append({"question": question, "ok": ok, "secondes": round(dt, 1), "source": src, "reponse": rep})
 
 print("=== 6. Changement de plan ===")
-st, cp = req("/api/change_plan", "POST", {"plan": "mensuel", "method": "wave"}, headers=H)
+st, cp = req("/api/change_plan", "POST", {"plan": "1mois", "method": "wave"}, headers=H)
 ok = st == 200 and isinstance(cp, dict) and cp.get("ok") and str(cp.get("reference", "")).startswith("CHG-")
-noter("/api/change_plan mensuel (wave)", ok, json.dumps(cp, ensure_ascii=False)[:200])
+noter("/api/change_plan 1mois (wave)", ok, json.dumps(cp, ensure_ascii=False)[:200])
 noter("aucune confirmation sans admin", "en_attente" == (cp or {}).get("statut"), (cp or {}).get("statut"))
 
 echecs = [r for r in RES if not r[1]]

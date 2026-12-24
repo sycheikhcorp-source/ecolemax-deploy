@@ -5,7 +5,24 @@ import os, json, re, base64, hashlib, datetime, secrets, sqlite3, urllib.request
 HOST = "0.0.0.0"
 PORT = int(os.environ.get("PORT", 8000))
 DB_PATH = os.environ.get("DB_PATH", os.path.join(os.path.dirname(os.path.abspath(__file__)), "ecolemax.db"))
-ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD", "ecolemax2026")
+# Mot de passe administrateur : « ecolemax2026 » par défaut.
+# Il peut être changé depuis le tableau de bord (table reglages, clé ADMIN_MDP)
+# ou par la variable d'environnement ECOLEMAX_ADMIN_PASSWORD. La variable
+# ADMIN_PASSWORD d'une plateforme d'hébergement n'est plus prise en compte :
+# elle avait été modifiée sur Render et bloquait l'accès au tableau de bord.
+ADMIN_PASSWORD = "ecolemax2026"
+
+
+def _mot_de_passe_admin():
+    """Mot de passe admin effectif (table reglages > env dédiée > défaut)."""
+    try:
+        v = (reglage_get("ADMIN_MDP", "") or "").strip()
+        if v:
+            return v
+    except Exception:
+        pass
+    v = (os.environ.get("ECOLEMAX_ADMIN_PASSWORD") or "").strip()
+    return v or "ecolemax2026"
 
 # === Twilio SMS ===
 TWILIO_ACCOUNT_SID = os.environ.get("TWILIO_ACCOUNT_SID", "")
@@ -945,6 +962,22 @@ def init_db():
     ]
     for p in plans:
         c.execute("INSERT OR IGNORE INTO plans (code,nom,prix,duree_jours,limite_ia_jour,photo_jour,description,paiement_tranche,nb_tranches) VALUES (?,?,?,?,?,?,?,?,?)", p)
+        # Les tarifs officiels écrasent toujours ceux déjà en base : une base
+        # plus ancienne (essai 24 h, « test 10 jours », mensuel 1500…) est
+        # remise à jour automatiquement au démarrage, sur le site, dans
+        # l'application et dans le tableau de bord (tous lisent /api/plans).
+        c.execute("UPDATE plans SET nom=?,prix=?,duree_jours=?,limite_ia_jour=?,photo_jour=?,"
+                  "description=?,paiement_tranche=?,nb_tranches=? WHERE code=?",
+                  (p[1], p[2], p[3], p[4], p[5], p[6], p[7], p[8], p[0]))
+    # Anciens plans retirés du catalogue : on réoriente les abonnements
+    # existants vers le plan équivalent avant de supprimer la ligne.
+    for _vieux, _remplacant in (("test_10j", "1semaine"), ("mensuel", "1mois"),
+                                ("trimestriel", "bac")):
+        try:
+            c.execute("UPDATE abonnements SET plan_code=? WHERE plan_code=?", (_remplacant, _vieux))
+            c.execute("DELETE FROM plans WHERE code=?", (_vieux,))
+        except Exception:
+            pass
 
     sujets = [
         ("math","Mathématiques","Algèbre, géométrie, probabilités",1),
@@ -1653,6 +1686,10 @@ def get_user_by_token(req):
     c = db()
     u = c.execute("SELECT * FROM users WHERE id=?", (payload["uid"],)).fetchone()
     c.close()
+    if u is not None and (u["role"] or "") == "bloque":
+        # Un élève bloqué par l'administration perd immédiatement l'accès,
+        # même s'il possède encore un jeton valide.
+        return None
     return u
 
 
@@ -1836,7 +1873,15 @@ def api_plans():
     c = db()
     rows = c.execute("SELECT * FROM plans ORDER BY prix").fetchall()
     c.close()
-    return jsonify([dict(r) for r in rows])
+    # ordre officiel : essai gratuit puis du moins cher au plus cher ;
+    # tranche_montant permet au site et à l'app d'afficher « payable en N fois »
+    ordre = {code: i for i, code in enumerate(PLANS_ORDRE)}
+    plans = []
+    for r in rows:
+        plans.append(_plan_json(r))
+    plans.sort(key=lambda p: (0 if p["code"] == "gratuit" else 1,
+                              ordre.get(p["code"], 99), p["prix"] or 0))
+    return jsonify(plans)
 
 @app.route("/api/subjects")
 def api_subjects():
@@ -2121,6 +2166,11 @@ def api_login():
     if not u or not verify_pass(mdp, u["mot_de_passe"]):
         c.close()
         return jsonify({"erreur":"Identifiants invalides (vérifie le pseudo et le mot de passe)"}), 401
+    if (u["role"] or "") == "bloque":
+        c.close()
+        log_sec(u["id"], "connexion_refusee", "Compte bloqué par l'administration")
+        return jsonify({"erreur": "Ce compte a été bloqué par l'administration. "
+                                  "Contacte le support ÉcoleMax pour le réactiver."}), 403
     # Sécurité : un ancien hachage (SHA-256 / MD5) est remplacé par du PBKDF2 salé au moment où
     # l'élève se connecte — il n'a rien à faire, son mot de passe ne change pas.
     try:
@@ -2757,7 +2807,13 @@ def api_admin_users():
     if request.headers.get("X-Admin-Password","") != ADMIN_PASSWORD:
         return jsonify({"erreur":"Non autorisé"}), 403
     c = db()
-    rows = c.execute("SELECT * FROM users ORDER BY created_at DESC").fetchall()
+    rows = c.execute("""SELECT u.*, a.plan_code, COALESCE(p.nom, a.plan_code) AS plan_nom,
+                               a.statut AS abo_statut, a.expire AS abo_expire
+                        FROM users u
+                        LEFT JOIN abonnements a ON a.id = (SELECT id FROM abonnements
+                                                           WHERE user_id=u.id ORDER BY id DESC LIMIT 1)
+                        LEFT JOIN plans p ON p.code = a.plan_code
+                        ORDER BY u.created_at DESC""").fetchall()
     c.close()
     return jsonify([_user_public(r) for r in rows])
 
@@ -3016,6 +3072,10 @@ def api_reset():
     if not u:
         c.close()
         return jsonify({"erreur":"Pseudo ou code incorrect"}), 404
+    if (u["role"] or "") == "bloque":
+        c.close()
+        return jsonify({"erreur": "Ce compte a été bloqué par l'administration. "
+                                  "Contacte le support ÉcoleMax pour le réactiver."}), 403
     stored = (u["recovery_code"] or "") if "recovery_code" in u.keys() else ""
     if not stored or not verify_pass(code, stored):
         c.close()
@@ -4021,9 +4081,373 @@ def catalogue_partenaires_page():
 def catalogue_page2():
     return send_file('catalogue-SYCHEIKHCORP.html')
 
+# ─────────────────────────────────────────────────────────────────────────────
+#  TARIFS OFFICIELS · RENOUVELLEMENT · RAPPELS D'ABONNEMENT
+#
+#  Grille : 250 F / 3 jours · 500 F / 1 semaine · 1000 F / 2 semaines ·
+#           2000 F / mois · 3000 F / Pack BAC · 10 000 F / an (payable en
+#           10 tranches de 1000 F).  Le site, l'application et le tableau de
+#           bord lisent tous /api/plans : une modification faite ici se
+#           répercute partout.
+# ─────────────────────────────────────────────────────────────────────────────
+
+PLANS_ORDRE = ("gratuit", "3jours", "1semaine", "2semaines", "1mois", "bac", "annuel")
+
+
+def _plan_json(r):
+    d = dict(r)
+    nb = max(1, int(d.get("nb_tranches") or 1))
+    d["nb_tranches"] = nb
+    d["tranche_montant"] = int(round((d.get("prix") or 0) / nb)) if nb > 1 else int(d.get("prix") or 0)
+    d["par_tranches"] = nb > 1
+    return d
+
+
+@app.route("/api/admin/plans", methods=["GET", "POST"])
+def api_admin_plans():
+    """Tarifs : lecture (GET) et modification (POST) depuis le tableau de bord."""
+    if not _admin_ok():
+        return jsonify({"erreur": "Non autorisé"}), 403
+    c = db()
+    if request.method == "POST":
+        data = request.get_json(silent=True) or {}
+        code = (data.get("code") or "").strip().lower()
+        if not code:
+            c.close()
+            return jsonify({"erreur": "Code du plan manquant"}), 400
+        ancien = c.execute("SELECT * FROM plans WHERE code=?", (code,)).fetchone()
+
+        def _num(champ, defaut, mini=0):
+            try:
+                v = data.get(champ)
+                if v is None or v == "":
+                    return max(mini, int(defaut))
+                return max(mini, int(round(float(v))))
+            except Exception:
+                return max(mini, int(defaut))
+
+        base = ancien
+        nom = data.get("nom") or (base["nom"] if ancien else code) or code
+        nom = str(nom).strip()[:80]
+        prix = _num("prix", base["prix"] if ancien else 0)
+        duree = _num("duree_jours", base["duree_jours"] if ancien else 1, 1)
+        limite = _num("limite_ia_jour", base["limite_ia_jour"] if ancien else 20)
+        photos = _num("photo_jour", base["photo_jour"] if ancien else 1)
+        desc = str(data.get("description") or (base["description"] if ancien else "") or "").strip()[:200]
+        tranche = str(data.get("paiement_tranche") or (base["paiement_tranche"] if ancien else "unique") or "unique").strip()[:20]
+        nb_tranches = _num("nb_tranches", base["nb_tranches"] if ancien else 1, 1)
+        if ancien:
+            c.execute("UPDATE plans SET nom=?,prix=?,duree_jours=?,limite_ia_jour=?,photo_jour=?,"
+                      "description=?,paiement_tranche=?,nb_tranches=? WHERE code=?",
+                      (nom, prix, duree, limite, photos, desc, tranche, nb_tranches, code))
+        else:
+            c.execute("INSERT INTO plans (code,nom,prix,duree_jours,limite_ia_jour,photo_jour,"
+                      "description,paiement_tranche,nb_tranches) VALUES (?,?,?,?,?,?,?,?,?)",
+                      (code, nom, prix, duree, limite, photos, desc, tranche, nb_tranches))
+        c.commit()
+        c.close()
+        log_sec(1, "admin_action", "Tarif %s → %d FCFA / %d jour(s) / %d tranche(s)"
+                % (code, prix, duree, nb_tranches))
+        return jsonify({"ok": True, "message": "Tarif enregistré", "code": code,
+                        "prix": prix, "duree_jours": duree, "nb_tranches": nb_tranches})
+
+    plans = [_plan_json(r) for r in c.execute("SELECT * FROM plans").fetchall()]
+    for p in plans:
+        p["abonnes_actifs"] = c.execute(
+            "SELECT COUNT(*) FROM abonnements WHERE plan_code=? AND statut='actif'",
+            (p["code"],)).fetchone()[0]
+        p["revenus"] = c.execute(
+            "SELECT COALESCE(SUM(pa.montant),0) FROM paiements pa "
+            "JOIN abonnements a ON a.id = pa.abonnement_id "
+            "WHERE pa.statut IN ('success','confirme') AND a.plan_code=?",
+            (p["code"],)).fetchone()[0]
+    ordre = {code: i for i, code in enumerate(PLANS_ORDRE)}
+    plans.sort(key=lambda p: (ordre.get(p["code"], 99), p["prix"] or 0))
+    c.close()
+    return jsonify({"ok": True, "plans": plans})
+
+
+def _abo_lignes_echeance(c):
+    """Abonnements avec date d'expiration, du plus urgent au moins urgent."""
+    return [dict(r) for r in c.execute("""
+        SELECT a.id, a.user_id, u.pseudo, u.email, u.niveau,
+               a.plan_code, COALESCE(p.nom, a.plan_code) AS plan_nom, p.prix,
+               a.statut, a.debut, a.expire, a.montant,
+               CAST(julianday(date(a.expire)) - julianday(date('now')) AS INTEGER) AS jours_restants
+        FROM abonnements a
+        JOIN users u ON u.id = a.user_id
+        LEFT JOIN plans p ON p.code = a.plan_code
+        WHERE a.expire IS NOT NULL AND a.expire <> ''
+        ORDER BY datetime(a.expire) ASC""").fetchall()]
+
+
+@app.route("/api/admin/abonnements/echeances")
+def api_admin_abonnements_echeances():
+    """Qui expire bientôt, qui a expiré, qui attend une activation."""
+    if not _admin_ok():
+        return jsonify({"erreur": "Non autorisé"}), 403
+    c = db()
+    lignes = _abo_lignes_echeance(c)
+    actifs = [l for l in lignes if l["statut"] in ("actif", "expire", "suspendu")]
+    expires = [l for l in actifs if (l["jours_restants"] is None or l["jours_restants"] < 0)]
+    aujourdhui = [l for l in actifs if l["jours_restants"] == 0]
+    sous_3j = [l for l in actifs if l["jours_restants"] is not None and 0 < l["jours_restants"] <= 3]
+    sous_7j = [l for l in actifs if l["jours_restants"] is not None and 3 < l["jours_restants"] <= 7]
+    attente = [dict(r) for r in c.execute("""
+        SELECT a.id, a.user_id, u.pseudo, a.plan_code, COALESCE(p.nom,a.plan_code) AS plan_nom,
+               a.montant, a.debut, a.statut
+        FROM abonnements a JOIN users u ON u.id=a.user_id
+        LEFT JOIN plans p ON p.code=a.plan_code
+        WHERE a.statut='en_attente' ORDER BY a.id DESC LIMIT 100""").fetchall()]
+    rappels = c.execute(
+        "SELECT COUNT(*) FROM notifications WHERE lower(titre) LIKE '%rappel%' "
+        "AND date(date)=date('now')").fetchone()[0]
+    c.close()
+    return jsonify({"ok": True, "expires": expires, "aujourdhui": aujourdhui,
+                    "sous_3j": sous_3j, "sous_7j": sous_7j, "en_attente": attente,
+                    "rappels_du_jour": rappels,
+                    "compteurs": {"expires": len(expires), "aujourdhui": len(aujourdhui),
+                                  "sous_3j": len(sous_3j), "sous_7j": len(sous_7j),
+                                  "en_attente": len(attente)},
+                    "serveur_time": datetime.datetime.now().isoformat(timespec="seconds")})
+
+
+def _prolonger_abonnement(c, uid, code, jours, encaisser=False, note=""):
+    """Crée ou prolonge l'abonnement d'un élève. Retourne (ok, infos)."""
+    plan = c.execute("SELECT * FROM plans WHERE code=?", (code,)).fetchone()
+    if not plan:
+        return False, {"erreur": "Plan introuvable : " + str(code)}
+    maintenant = datetime.datetime.now()
+    base = maintenant
+    # On repart de la fin de l'abonnement en cours si elle est encore à venir :
+    # l'élève qui renouvelle avant l'échéance ne perd aucun jour.
+    for r in c.execute("SELECT expire FROM abonnements WHERE user_id=? AND statut IN ('actif','expire') "
+                       "AND expire IS NOT NULL AND expire<>'' ORDER BY datetime(expire) DESC LIMIT 1",
+                       (uid,)).fetchall():
+        try:
+            fin = datetime.datetime.fromisoformat(str(r["expire"]).replace("Z", "")[:19])
+            if fin > base:
+                base = fin
+        except Exception:
+            pass
+    nouvelle_fin = base + datetime.timedelta(days=int(jours or plan["duree_jours"] or 30))
+    a = c.execute("SELECT id FROM abonnements WHERE user_id=? ORDER BY id DESC LIMIT 1", (uid,)).fetchone()
+    if a:
+        c.execute("UPDATE abonnements SET plan_code=?, statut='actif', debut=?, expire=?, montant=? WHERE id=?",
+                  (code, maintenant.isoformat(), nouvelle_fin.isoformat(), plan["prix"], a["id"]))
+        abo_id = a["id"]
+    else:
+        cur = c.execute("INSERT INTO abonnements (user_id,plan_code,statut,debut,expire,montant) "
+                        "VALUES (?,?,?,?,?,?)",
+                        (uid, code, "actif", maintenant.isoformat(), nouvelle_fin.isoformat(), plan["prix"]))
+        abo_id = cur.lastrowid
+    if encaisser:
+        c.execute("UPDATE paiements SET statut='success', confirmed_at=? "
+                  "WHERE user_id=? AND statut='en_attente' AND (abonnement_id IS NULL OR abonnement_id=?)",
+                  (now(), uid, abo_id))
+        c.execute("UPDATE abonnements SET statut='actif' WHERE user_id=? AND statut='en_attente'", (uid,))
+    return True, {"abonnement_id": abo_id, "plan_code": code, "plan_nom": plan["nom"],
+                  "prix": plan["prix"], "expire": nouvelle_fin.isoformat(),
+                  "jours_ajoutes": int(jours or plan["duree_jours"] or 30), "note": note}
+
+
+@app.route("/api/admin/abonnement/renouveler", methods=["POST"])
+def api_admin_abonnement_renouveler():
+    """Renouvelle (ou prolonge) l'abonnement d'un élève depuis le tableau de bord."""
+    if not _admin_ok():
+        return jsonify({"erreur": "Non autorisé"}), 403
+    data = request.get_json(silent=True) or {}
+    uid = data.get("user_id")
+    c = db()
+    if not uid and data.get("abonnement_id"):
+        a = c.execute("SELECT user_id FROM abonnements WHERE id=?", (data["abonnement_id"],)).fetchone()
+        uid = a["user_id"] if a else None
+    if not uid:
+        c.close()
+        return jsonify({"erreur": "Élève introuvable"}), 404
+    u = c.execute("SELECT * FROM users WHERE id=?", (uid,)).fetchone()
+    if not u:
+        c.close()
+        return jsonify({"erreur": "Élève introuvable"}), 404
+    code = (data.get("plan") or "").strip()
+    if not code:
+        dernier = c.execute("SELECT plan_code FROM abonnements WHERE user_id=? ORDER BY id DESC LIMIT 1",
+                            (uid,)).fetchone()
+        code = (dernier["plan_code"] if dernier else "") or ""
+    if not code or code == "gratuit":
+        c.close()
+        return jsonify({"erreur": "Choisis un plan payant pour le renouvellement"}), 400
+    try:
+        jours = int(data.get("jours") or 0)
+    except Exception:
+        jours = 0
+    ok, infos = _prolonger_abonnement(c, uid, code, jours or None, bool(data.get("encaisser")))
+    if not ok:
+        c.close()
+        return jsonify({"erreur": infos.get("erreur", "Renouvellement impossible")}), 400
+    c.execute("INSERT INTO notifications (user_id,titre,message,type,lu,date) VALUES (?,?,?,?,?,?)",
+              (uid, "Abonnement renouvelé",
+               "Ton abonnement %s est actif jusqu'au %s. Bon apprentissage !"
+               % (infos["plan_nom"], str(infos["expire"])[:10]), "abonnement", 0, now()))
+    c.commit()
+    c.close()
+    log_sec(1, "admin_action", "Renouvellement %s pour %s → %s (jusqu'au %s)"
+            % (code, u["pseudo"], int(infos["prix"]), str(infos["expire"])[:10]))
+    infos.update({"ok": True, "pseudo": u["pseudo"],
+                  "message": "Abonnement de %s prolongé jusqu'au %s" % (u["pseudo"], str(infos["expire"])[:10])})
+    return jsonify(infos)
+
+
+@app.route("/api/admin/abonnement/rappel", methods=["POST"])
+def api_admin_abonnement_rappel():
+    """Envoie un rappel de renouvellement : un élève, une liste, ou tous les concernés."""
+    if not _admin_ok():
+        return jsonify({"erreur": "Non autorisé"}), 403
+    data = request.get_json(silent=True) or {}
+    try:
+        fenetre = max(1, min(int(data.get("jours") or 3), 30))
+    except Exception:
+        fenetre = 3
+    c = db()
+    cibles = []
+    if data.get("user_id"):
+        cibles = [int(data["user_id"])]
+    elif data.get("user_ids"):
+        cibles = [int(x) for x in (data.get("user_ids") or []) if str(x).isdigit()]
+    elif data.get("tous"):
+        lignes = _abo_lignes_echeance(c)
+        for l in lignes:
+            if l["statut"] in ("actif", "expire") and l["jours_restants"] is not None \
+                    and l["jours_restants"] <= fenetre:
+                cibles.append(l["user_id"])
+        cibles = list(dict.fromkeys(cibles))
+    if not cibles:
+        c.close()
+        return jsonify({"ok": True, "envoyes": 0, "deja": 0,
+                        "message": "Aucun élève à rappeler dans cette fenêtre"})
+    envoyes, deja = 0, 0
+    for uid in cibles:
+        u = c.execute("SELECT * FROM users WHERE id=?", (uid,)).fetchone()
+        if not u:
+            continue
+        a = c.execute("SELECT a.plan_code, a.expire, COALESCE(p.nom,a.plan_code) AS plan_nom, p.prix "
+                      "FROM abonnements a LEFT JOIN plans p ON p.code=a.plan_code "
+                      "WHERE a.user_id=? ORDER BY a.id DESC LIMIT 1", (uid,)).fetchone()
+        if not a:
+            continue
+        # Un seul rappel par élève et par jour (anti-doublon)
+        doublon = c.execute("SELECT 1 FROM notifications WHERE user_id=? AND lower(titre) LIKE '%rappel%' "
+                            "AND date(date)=date('now')", (uid,)).fetchone()
+        if doublon:
+            deja += 1
+            continue
+        expire_txt = str(a["expire"] or "")[:10]
+        message = (data.get("message") or
+                   ("Ton abonnement %s arrive à échéance le %s. Renouvelle-le depuis "
+                    "l'onglet Abonnement (à partir de %s FCFA) pour ne pas perdre l'accès "
+                    "au Professeur IA." % (a["plan_nom"], expire_txt, int(a["prix"] or 0))))
+        c.execute("INSERT INTO notifications (user_id,titre,message,type,lu,date) VALUES (?,?,?,?,?,?)",
+                  (uid, "Rappel : renouvelle ton abonnement", message[:500], "rappel", 0, now()))
+        envoyes += 1
+    c.commit()
+    c.close()
+    log_sec(1, "admin_action", "Rappel d'abonnement envoyé à %d élève(s)" % envoyes)
+    return jsonify({"ok": True, "envoyes": envoyes, "deja": deja,
+                    "message": "%d rappel(s) envoyé(s)%s" %
+                               (envoyes, (" · %d déjà rappelé(s) aujourd'hui" % deja) if deja else "")})
+
+
+def _rappels_auto():
+    """Rappels automatiques : J-3, J-1 et le jour de l'expiration + bascule en « expiré »."""
+    time.sleep(120)
+    while True:
+        try:
+            c = db()
+            maintenant = datetime.datetime.now()
+            lignes = _abo_lignes_echeance(c)
+            for l in lignes:
+                uid = l["user_id"]
+                jr = l["jours_restants"]
+                if l["statut"] == "actif" and jr is not None and jr < 0:
+                    c.execute("UPDATE abonnements SET statut='expire' WHERE id=? AND statut='actif'",
+                              (l["id"],))
+                    if not c.execute("SELECT 1 FROM notifications WHERE user_id=? AND titre='Abonnement expiré' "
+                                     "AND date(date)=date('now')", (uid,)).fetchone():
+                        c.execute("INSERT INTO notifications (user_id,titre,message,type,lu,date) "
+                                  "VALUES (?,?,?,?,?,?)",
+                                  (uid, "Abonnement expiré",
+                                   "Ton abonnement %s a expiré le %s. Renouvelle-le depuis l'onglet "
+                                   "Abonnement pour retrouver le Professeur IA sans limite."
+                                   % (l["plan_nom"], str(l["expire"])[:10]), "rappel", 0, now()))
+                    continue
+                if l["statut"] not in ("actif",) or jr is None:
+                    continue
+                if jr in (3, 1, 0):
+                    deja = c.execute(
+                        "SELECT 1 FROM notifications WHERE user_id=? AND lower(titre) LIKE '%rappel%' "
+                        "AND date(date)=date('now')", (uid,)).fetchone()
+                    if deja:
+                        continue
+                    quand = "aujourd'hui" if jr == 0 else ("dans %d jour(s)" % jr)
+                    c.execute("INSERT INTO notifications (user_id,titre,message,type,lu,date) "
+                              "VALUES (?,?,?,?,?,?)",
+                              (uid, "Rappel : renouvelle ton abonnement",
+                               "Ton abonnement %s (%s) se termine %s. Renouvelle-le depuis l'onglet "
+                               "Abonnement (%d FCFA) pour garder l'accès complet."
+                               % (l["plan_nom"], str(l["expire"])[:10], quand,
+                                  int(l["prix"] or l["montant"] or 0)), "rappel", 0, now()))
+            c.commit()
+            c.close()
+        except Exception as e:
+            try:
+                _journal_erreur("rappels_auto", str(e))
+            except Exception:
+                pass
+        time.sleep(3600)
+
+
+if os.environ.get("RAPPELS_AUTO", "1") != "0":
+    try:
+        threading.Thread(target=_rappels_auto, daemon=True, name="rappels-abonnements").start()
+    except Exception:
+        pass
+
+
 init_ai_cache()
 init_reglages()
 ensure_user_columns()
+
+# Le mot de passe admin est recalculé une fois les réglages chargés : le
+# tableau de bord reste donc accessible avec « ecolemax2026 » (ou avec celui
+# enregistré depuis le dashboard).
+try:
+    ADMIN_PASSWORD = _mot_de_passe_admin()
+except Exception:
+    ADMIN_PASSWORD = "ecolemax2026"
+
+
+@app.route("/api/admin/mot_de_passe", methods=["POST"])
+def api_admin_mot_de_passe():
+    """Change le mot de passe du tableau de bord (enregistré en base)."""
+    global ADMIN_PASSWORD
+    if not _admin_ok():
+        return jsonify({"erreur": "Non autorisé"}), 403
+    data = request.get_json(silent=True) or {}
+    nouveau = str(data.get("nouveau") or "").strip()
+    if len(nouveau) < 8 or not any(ch.isdigit() for ch in nouveau) \
+            or not any(ch.isalpha() for ch in nouveau):
+        return jsonify({"erreur": "Le nouveau mot de passe doit faire au moins 8 caractères, "
+                                  "avec des lettres et des chiffres"}), 400
+    c = db()
+    c.execute("INSERT INTO reglages (cle,valeur,maj) VALUES ('ADMIN_MDP',?,?) "
+              "ON CONFLICT(cle) DO UPDATE SET valeur=excluded.valeur, maj=excluded.maj",
+              (nouveau, now()))
+    c.commit()
+    c.close()
+    _REGLAGES["ADMIN_MDP"] = nouveau
+    ADMIN_PASSWORD = nouveau
+    log_sec(1, "admin_action", "Mot de passe du tableau de bord modifié")
+    return jsonify({"ok": True, "message": "Mot de passe du tableau de bord enregistré"})
 
 if __name__ == "__main__":
     print("🟢 ÉcoleMax Flask → http://0.0.0.0:" + str(PORT))
