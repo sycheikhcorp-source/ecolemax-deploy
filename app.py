@@ -25,16 +25,62 @@ def _mot_de_passe_admin():
     return v or "ecolemax2026"
 
 # ── Authentification administrateur ───────────────────────────────────────────
-# Le propriétaire a demandé que « ecolemax2026 » reste le mot de passe par
-# défaut du tableau de bord. Si une variable d'environnement ADMIN_PASSWORD est
-# définie sur l'hébergeur avec une autre valeur, les DEUX mots de passe sont
-# acceptés : celui de l'hébergeur ET le mot de passe par défaut.
+# Tant qu'aucun mot de passe personnalisé n'a été enregistré (réglage ADMIN_MDP
+# ou variable ECOLEMAX_ADMIN_PASSWORD), le mot de passe par défaut reste
+# « ecolemax2026 ». Dès qu'un mot de passe personnalisé existe, IL EST LE SEUL
+# ACCEPTÉ : le défaut n'ouvre plus le tableau de bord.
 ADMIN_MDP_SECOURS = "ecolemax2026"
+
+_ADMIN_ECHECS = {}
+_ADMIN_ECHECS_LOCK = threading.Lock()
+_ADMIN_MAX_ECHECS = 20          # par IP
+_ADMIN_FENETRE_S = 600          # sur 10 minutes
+
+
+def _admin_ip():
+    try:
+        xf = (request.headers.get("X-Forwarded-For", "") or "").split(",")[0].strip()
+        return xf or (request.remote_addr or "?")
+    except Exception:
+        return "?"
+
+
+def _admin_trop_d_essais(ip):
+    import time as _t
+    a = _t.time()
+    with _ADMIN_ECHECS_LOCK:
+        lst = [t for t in _ADMIN_ECHECS.get(ip, []) if a - t < _ADMIN_FENETRE_S]
+        _ADMIN_ECHECS[ip] = lst
+        return len(lst) >= _ADMIN_MAX_ECHECS
+
+
+def _admin_noter_echec(ip):
+    import time as _t
+    with _ADMIN_ECHECS_LOCK:
+        _ADMIN_ECHECS.setdefault(ip, []).append(_t.time())
+        if len(_ADMIN_ECHECS) > 400:
+            for k in list(_ADMIN_ECHECS)[:200]:
+                _ADMIN_ECHECS.pop(k, None)
 
 
 def admin_mdp_ok(valeur):
-    v = valeur or ""
-    return v == ADMIN_PASSWORD or v == ADMIN_MDP_SECOURS
+    v = (valeur or "").strip()
+    if not v:
+        return False
+    ip = _admin_ip()
+    if _admin_trop_d_essais(ip):
+        return False
+    try:
+        mdp = (_mot_de_passe_admin() or "").strip()
+    except Exception:
+        mdp = ADMIN_MDP_SECOURS
+    if mdp and mdp != ADMIN_MDP_SECOURS:
+        ok = (v == mdp)                      # mot de passe personnalisé : seul valable
+    else:
+        ok = (v == ADMIN_MDP_SECOURS)        # période par défaut
+    if not ok:
+        _admin_noter_echec(ip)
+    return ok
 
 
 # === Twilio SMS ===
