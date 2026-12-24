@@ -59,6 +59,9 @@ POLLINATIONS_URL = "https://text.pollinations.ai/openai"
 OVH_AI_URL = "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions"
 OVH_AI_MODEL = os.environ.get("OVH_AI_MODEL", "gpt-oss-120b")
 OVH_AI_FALLBACK = os.environ.get("OVH_AI_FALLBACK", "Meta-Llama-3_3-70B-Instruct")
+# Modele capable de LIRE une image (photo d'exercice envoyee par l'eleve)
+OVH_AI_VISION_MODEL = os.environ.get("OVH_AI_VISION_MODEL", "Qwen2.5-VL-72B-Instruct")
+GROQ_VISION_MODEL = os.environ.get("GROQ_VISION_MODEL", "meta-llama/llama-4-scout-17b-16e-instruct")
 OVH_AI_MAX_TOKENS = 1200
 OVH_AI_TIMEOUT = 12
 _POLLINATIONS_MIN_INTERVAL = 2
@@ -1238,9 +1241,9 @@ def _gemini_vision(q, image_b64, max_tokens=OVH_AI_MAX_TOKENS, temperature=0.3,
 
 def get_iou_ai_vision(q, image_b64, max_tokens=OVH_AI_MAX_TOKENS, temperature=0.3, silent=False):
     with _ai_sem:
-        print(f"🟣 AI OVH Vision → model={OVH_AI_MODEL} q={q[:50]}...")
+        print(f"🟣 AI OVH Vision → model={OVH_AI_VISION_MODEL} q={q[:50]}...")
         payload = {
-            "model": OVH_AI_MODEL,
+            "model": OVH_AI_VISION_MODEL,
             "messages": [{"role": "system", "content": "Tu es un professeur patient. Décris et analyse cette image pédagogiquement, en français."},
             {"role": "user", "content": [
                 {"type": "text", "text": q},
@@ -1280,8 +1283,10 @@ def get_iou_ai_fallback(q, max_tokens=OVH_AI_MAX_TOKENS, silent=False):
                 if not silent: print(f"✅ AI OVH Fallback OK ({len(text)} chars)")
                 return True, text, OVH_AI_FALLBACK
         except Exception as e:
+            last_err = str(e)
             if not silent: print(f"❌ AI OVH Fallback FAIL: {e}")
-        return False, "", str(e)
+            return False, "", last_err
+        return False, "", ""
 
 def get_iou_ai_fallback_vision(q, image_b64, silent=False):
     with _ai_sem:
@@ -1304,8 +1309,10 @@ def get_iou_ai_fallback_vision(q, image_b64, silent=False):
                 if not silent: print(f"✅ AI OVH Fallback Vision OK ({len(text)} chars)")
                 return True, text, OVH_AI_FALLBACK
         except Exception as e:
+            last_err = str(e)
             if not silent: print(f"❌ AI OVH Fallback Vision FAIL: {e}")
-        return False, "", str(e)
+            return False, "", last_err
+        return False, "", ""
 
 def get_pollinations(q, max_tokens=OVH_AI_MAX_TOKENS, silent=False):
     with _ai_sem:
@@ -1332,6 +1339,37 @@ def get_pollinations(q, max_tokens=OVH_AI_MAX_TOKENS, silent=False):
             last_err = str(e)
         if not silent: print(f"❌ Pollinations FAIL: {last_err}")
         return False, "", last_err
+
+def get_groq_vision(q, image_b64, silent=False):
+    """Lecture d'image via Groq (multimodal) — utilise la cle GROQ_API_KEY existante."""
+    if not cle_api("GROQ_API_KEY"):
+        return False, "", "Groq Vision"
+    payload = {
+        "model": GROQ_VISION_MODEL,
+        "messages": [
+            {"role": "system", "content": "Tu es un professeur patient. Décris et analyse cette image pédagogiquement, en français."},
+            {"role": "user", "content": [
+                {"type": "text", "text": q},
+                {"type": "image_url", "image_url": {"url": "data:image/jpeg;base64," + image_b64}}
+            ]}
+        ],
+        "max_tokens": OVH_AI_MAX_TOKENS, "temperature": 0.3,
+    }
+    try:
+        req = urllib.request.Request("https://api.groq.com/openai/v1/chat/completions",
+                                     data=json.dumps(payload).encode(), method="POST")
+        req.add_header("Content-Type", "application/json")
+        req.add_header("Authorization", "Bearer " + cle_api("GROQ_API_KEY"))
+        with urllib.request.urlopen(req, timeout=OVH_AI_TIMEOUT) as resp:
+            result = json.loads(resp.read().decode())
+            text = result["choices"][0]["message"]["content"].strip()
+            if text:
+                if not silent: print(f"✅ Groq Vision OK ({len(text)} chars)")
+                return True, text, "Groq/" + GROQ_VISION_MODEL
+    except Exception as e:
+        if not silent: print(f"❌ Groq Vision FAIL: {e}")
+    return False, "", "Groq Vision"
+
 
 def get_pollinations_vision(q, image_b64, silent=False):
     with _ai_sem:
@@ -1507,19 +1545,26 @@ def reponse_ia_vision(q, image_b64, plan=None):
     return {"reponse": "⚠️ IA vision indisponible momentanément. Veuillez réessayer.", "source": "Local", "succes": False}
 
 def reponse_ia_photo(question, image_b64, plan=None):
+    """Analyse d'une photo d'exercice. Essaie chaque moteur de vision dans l'ordre,
+    sans jamais lever d'exception (l'élève doit toujours obtenir une réponse)."""
     q = question or "Décris cette image et explique en détail ce qui est écrit. C'est un exercice d'élève."
-    try:
-        ok, text, src = _gemini_vision(q, image_b64, max_tokens=OVH_AI_MAX_TOKENS, temperature=0.3)
-        if ok: return {"reponse": text, "source": src, "succes": True}
-    except Exception:
-        pass
-    ok, text, src = get_iou_ai_vision(q, image_b64, max_tokens=OVH_AI_MAX_TOKENS, temperature=0.3)
-    if ok: return {"reponse": text, "source": src, "succes": True}
-    ok, text, src = get_iou_ai_fallback_vision(q, image_b64)
-    if ok: return {"reponse": text, "source": src, "succes": True}
-    ok, text, src = get_pollinations_vision(q, image_b64)
-    if ok: return {"reponse": text, "source": src, "succes": True}
-    return {"reponse": "⚠️ Correction photo indisponible. Veuillez réessayer.", "source": "Local", "succes": False}
+    moteurs = (
+        ("Gemini Vision", lambda: _gemini_vision(q, image_b64, max_tokens=OVH_AI_MAX_TOKENS, temperature=0.3)),
+        ("Groq Vision", lambda: get_groq_vision(q, image_b64)),
+        ("OVH Vision", lambda: get_iou_ai_vision(q, image_b64, max_tokens=OVH_AI_MAX_TOKENS, temperature=0.3)),
+        ("OVH Fallback Vision", lambda: get_iou_ai_fallback_vision(q, image_b64)),
+        ("Pollinations Vision", lambda: get_pollinations_vision(q, image_b64)),
+    )
+    for _nom, appel in moteurs:
+        try:
+            ok, text, src = appel()
+            if ok and text:
+                return {"reponse": text, "source": src, "succes": True}
+        except Exception as ex:
+            print("[photo] moteur " + _nom + " en erreur : " + str(ex)[:160], flush=True)
+            continue
+    return {"reponse": "⚠️ La correction photo est momentanément indisponible. Réessaie dans quelques instants.",
+            "source": "Local", "succes": False}
 
 
 # ─── Moteurs de traduction (gratuits, sans clé) ───
@@ -2434,8 +2479,16 @@ def api_ai_photo():
     if not (img_bytes[:3] == b'\xff\xd8\xff' or img_bytes[:8] == b'\x89PNG\r\n\x1a\n' or img_bytes[:4] == b'RIFF' or img_bytes[:6] in (b'GIF87a', b'GIF89a')):
         return jsonify({"erreur":"Format d'image non supporté (JPEG/PNG/WebP/GIF)"}), 400
     q = data.get("question","")
-    r = reponse_ia_photo(q, img, p)
-    log_sec(u["id"], "ia_photo", "Correction photo")
+    try:
+        r = reponse_ia_photo(q, img, p)
+    except Exception as ex:
+        print("[photo] erreur : " + str(ex)[:200], flush=True)
+        r = {"reponse": "⚠️ La correction photo est momentanément indisponible. Réessaie dans quelques instants.",
+             "source": "Local", "succes": False}
+    try:
+        log_sec(u["id"], "ia_photo", "Correction photo")
+    except Exception:
+        pass
     return jsonify(r)
 
 @app.route("/api/ai/correct", methods=["POST"])
