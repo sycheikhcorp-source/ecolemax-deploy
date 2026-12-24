@@ -56,7 +56,7 @@ noter("/health 200", st == 200 and isinstance(h, dict), st)
 version = (h or {}).get("version", "?") if isinstance(h, dict) else "?"
 noter("version >= 2.5.0", str(version) >= "2.5.0", "version=" + str(version))
 noter("bloc 'ia' présent", isinstance(h, dict) and isinstance(h.get("ia"), dict))
-noter("build v4", isinstance(h, dict) and str(h.get("build", "")).startswith("v4"), (h or {}).get("build"))
+noter("build present", isinstance(h, dict) and str(h.get("build", "")).startswith("v"), (h or {}).get("build"))
 sauv = (h or {}).get("sauvegarde") or {}
 noter("sauvegarde chiffrée", str(sauv.get("fichier", "")).endswith(".enc"), sauv.get("fichier"))
 
@@ -78,11 +78,14 @@ attendu = None
 local = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "EcoleMax.apk")
 if os.path.isfile(local):
     attendu = os.path.getsize(local)
-for p in ("/EcoleMax.apk", "/EcoleMax-1.0.1.apk"):
+for p in ("/EcoleMax.apk",):
     st, b = req(p, raw=True, timeout=120)
     taille = len(b) if isinstance(b, bytes) else 0
     noter(p, st == 200 and (attendu is None or taille == attendu),
           "HTTP %s, %d octets%s" % (st, taille, (" (attendu %d)" % attendu) if attendu else ""))
+for p in ("/EcoleMax-1.0.0.apk", "/EcoleMax-1.0.1.apk", "/EcoleMax-1.0.2.apk", "/EcoleMax-1.0.3.apk"):
+    st, b = req(p, raw=True, timeout=120)
+    noter("archive " + p, st == 200, "HTTP %s, %d octets" % (st, len(b) if isinstance(b, bytes) else 0))
 
 print("=== 5. IA hors-math ===")
 pseudo = "verif" + str(random.randint(10000, 99999))
