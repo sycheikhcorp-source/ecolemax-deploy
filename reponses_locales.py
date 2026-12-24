@@ -600,7 +600,7 @@ BASE = [
         "mots": ["internet", "navigateur", "email", "site web", "url"],
         "titre": "Bases de l'informatique et d'Internet",
         "reponse": "**Internet** est un réseau mondial d'ordinateurs. Un **navigateur** (Chrome, Firefox) permet d'accéder aux sites web via une **URL**.",
-        "explication": "Une URL comme https://ecolemax-flask-sycheikhcorp.koyeb.app indique le protocole (https), le domaine et le chemin.",
+        "explication": "Une URL comme https://ecolemax.onrender.com indique le protocole (https), le domaine et le chemin.",
         "etapes": [
             "Internet : réseau mondial d'ordinateurs",
             "Navigateur : logiciel pour consulter les sites web",
