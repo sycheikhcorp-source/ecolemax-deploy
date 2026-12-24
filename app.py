@@ -1822,9 +1822,17 @@ def get_user_by_token(req):
 # ============================================================
 @app.after_request
 def _add_cors(resp):
+    # Les en-tetes reellement demandes par le navigateur/WebView sont renvoyes
+    # tels quels : sans cela, un en-tete maison (X-Client, X-App-Version ajoutes
+    # par app.js) faisait echouer le preflight CORS et bloquait TOUTES les
+    # requetes de l'APK (origine file:// -> "null"), inscription et connexion
+    # comprises.
+    _demandes = (request.headers.get("Access-Control-Request-Headers") or "").strip()
+    _base = ["Content-Type", "Authorization", "X-Admin-Password", "X-Requested-With",
+             "X-Client", "X-App-Version", "Accept", "Origin"]
     resp.headers["Access-Control-Allow-Origin"] = "*"
     resp.headers["Access-Control-Allow-Methods"] = "GET, POST, PUT, DELETE, OPTIONS"
-    resp.headers["Access-Control-Allow-Headers"] = "Content-Type, Authorization, X-Admin-Password, X-Requested-With"
+    resp.headers["Access-Control-Allow-Headers"] = _demandes if _demandes else ", ".join(_base)
     resp.headers["Access-Control-Max-Age"] = "86400"
     resp.headers["Access-Control-Expose-Headers"] = "Content-Disposition"
     return resp
