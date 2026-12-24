@@ -5,10 +5,9 @@
   "branch": "main",
   "builder": "dockerfile",
   "dockerfile": "Dockerfile",
-  "regions": [
-    "iad",
-    "cdg"
-  ],
+  "service_type": "web",
+  "instance_type": "free",
+  "region": "fra",
   "ports": [
     {
       "port": 8000,
@@ -23,9 +22,10 @@
   "env": {
     "ADMIN_PASSWORD": "ecolemax2026",
     "DB_PATH": "/app/ecolemax.db",
-    "KEEPALIVE": "0",
-    "WEB_CONCURRENCY": "2",
+    "KEEPALIVE": "1",
+    "WEB_CONCURRENCY": "1",
     "WEB_THREADS": "8"
   },
-  "deploy_url": "https://app.koyeb.com/deploy?type=git&builder=dockerfile&repository=github.com/sycheikhcorp-source/ecolemax-deploy&branch=main&name=ecolemax&ports=8000;http;/&env[ADMIN_PASSWORD]=ecolemax2026&env[DB_PATH]=/app/ecolemax.db&env[KEEPALIVE]=0"
+  "notes": "Instance gratuite Koyeb : 512 Mo / 0,1 vCPU, 1 service par organisation, region Frankfurt, mise en veille apres 1 h sans trafic (le keepalive interne toutes les 4 min l'empeche). WEB_CONCURRENCY=1 pour tenir dans 512 Mo.",
+  "deploy_url": "https://app.koyeb.com/deploy?type=git&repository=github.com/sycheikhcorp-source/ecolemax-deploy&branch=main&builder=dockerfile&dockerfile=Dockerfile&name=ecolemax&service_type=web&region=fra&ports=8000%3Bhttp%3B%2F&env%5BADMIN_PASSWORD%5D=ecolemax2026&env%5BDB_PATH%5D=%2Fapp%2Fecolemax.db&env%5BKEEPALIVE%5D=1&env%5BWEB_CONCURRENCY%5D=1&env%5BWEB_THREADS%5D=8"
 }

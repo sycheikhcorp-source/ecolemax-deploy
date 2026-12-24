@@ -1692,8 +1692,8 @@ def health():
     return jsonify({
         "status": "ok",
         "service": "ecolemax",
-        "version": "2.6.0",
-        "build": "v6-2026-12-24",
+        "version": "2.6.1",
+        "build": "v7-2026-12-24",
         "time": now(),
         "uptime_s": int(time.time() - DEMARRE_A),
         "uptime_h": round((time.time() - DEMARRE_A) / 3600.0, 2),
@@ -3622,9 +3622,19 @@ def keepalive():
     """Ping du service toutes les 4 minutes pour qu'il ne se mette jamais en veille."""
     import fcntl
     import urllib.request as urlreq
-    url_service = (os.environ.get("RENDER_EXTERNAL_URL", "")
+    # URL publique du service : Render, Koyeb (KOYEB_PUBLIC_DOMAIN injecte par la
+    # plateforme), ou definie a la main avec APP_URL. Aucune valeur en dur : sur
+    # Koyeb l'ancienne valeur par defaut (onrender.com) pointait vers un autre site.
+    _dom_koyeb = (os.environ.get("KOYEB_PUBLIC_DOMAIN", "") or "").strip().strip("/")
+    if _dom_koyeb and not _dom_koyeb.startswith("http"):
+        _dom_koyeb = "https://" + _dom_koyeb
+    url_service = (os.environ.get("APP_URL", "")
+                   or os.environ.get("RENDER_EXTERNAL_URL", "")
                    or os.environ.get("RENDER_SERVICE_URL", "")
-                   or "https://ecolemax.onrender.com").rstrip("/")
+                   or _dom_koyeb).rstrip("/")
+    if not url_service:
+        print("[veille] desactivee : aucune URL publique connue (definir APP_URL)", flush=True)
+        return
     cible = url_service + "/health"
     time.sleep(30)  # laisser le serveur finir de démarrer
     while True:
