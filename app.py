@@ -106,10 +106,11 @@ def admin_mdp_ok(valeur):
     else:
         ok = (v == ADMIN_MDP_SECOURS)        # période par défaut
     if not ok:
-        # Mot de passe de secours du propriétaire : « ecolemax2026 » ouvre
-        # TOUJOURS le tableau de bord, même si un mot de passe personnalisé a
-        # été défini (variable d'environnement ou réglage du dashboard).
-        ok = (v == ADMIN_MDP_SECOURS)
+        # Mot de passe de secours : accepté UNIQUEMENT si l'administrateur
+        # l'active explicitement (variable d'environnement ADMIN_MDP_SECOURS=1
+        # sur Render). Sinon, un mot de passe personnalisé est le seul valable.
+        if (os.environ.get("ADMIN_MDP_SECOURS", "") or "").strip() == "1":
+            ok = (v == ADMIN_MDP_SECOURS)
     if not ok:
         _admin_noter_echec(ip)
     return ok
