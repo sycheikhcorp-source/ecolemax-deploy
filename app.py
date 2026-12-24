@@ -5,59 +5,40 @@ import os, json, re, base64, hashlib, gzip, datetime, secrets, sqlite3, urllib.r
 HOST = "0.0.0.0"
 PORT = int(os.environ.get("PORT", 8000))
 DB_PATH = os.environ.get("DB_PATH", os.path.join(os.path.dirname(os.path.abspath(__file__)), "ecolemax.db"))
-# Mot de passe administrateur : « ecolemax2026 » par défaut.
-# Il peut être changé depuis le tableau de bord (table reglages, clé ADMIN_MDP)
-# ou par la variable d'environnement ECOLEMAX_ADMIN_PASSWORD. La variable
-# ADMIN_PASSWORD d'une plateforme d'hébergement n'est plus prise en compte :
-# elle avait été modifiée sur Render et bloquait l'accès au tableau de bord.
-ADMIN_PASSWORD = "ecolemax2026"
+# ── Mot de passe administrateur VERROUILLÉ ───────────────────────────────────
+# Décision du propriétaire (24/12/2026) : le mot de passe du tableau de bord
+# est défini ICI, dans le code, et NULLE PART ailleurs.
+#   • les variables d'environnement ADMIN_PASSWORD / ECOLEMAX_ADMIN_PASSWORD
+#     sont IGNORÉES (une autre session les remettait à « ecolemax2026 ») ;
+#   • le réglage en base reglages.ADMIN_MDP est IGNORÉ ;
+#   • il n'existe AUCUN mot de passe de secours (« ecolemax2026 » ou autre).
+# Pour le changer : modifier la constante ADMIN_MDP_VERROUILLE ci-dessous,
+# puis redéployer.
+ADMIN_MDP_VERROUILLE = "Suivi50-dQuJKVbC"
+ADMIN_PASSWORD = ADMIN_MDP_VERROUILLE        # compatibilité (ancien nom)
 
 
 def _source_mot_de_passe_admin():
     """D'où vient le mot de passe admin actif (diagnostic, jamais la valeur)."""
-    if (os.environ.get("ECOLEMAX_ADMIN_PASSWORD") or "").strip():
-        return "env:ECOLEMAX_ADMIN_PASSWORD"
-    if (os.environ.get("ADMIN_PASSWORD") or "").strip():
-        return "env:ADMIN_PASSWORD"
-    try:
-        if (reglage_get("ADMIN_MDP", "") or "").strip():
-            return "base:reglages.ADMIN_MDP"
-    except Exception:
-        pass
-    return "defaut"
+    return "code:verrouille"
 
 
 def _mot_de_passe_admin():
-    """Mot de passe admin effectif.
+    """Mot de passe admin effectif : la constante du code, rien d'autre."""
+    return ADMIN_MDP_VERROUILLE
 
-    Ordre de priorité :
-      1. variable d'environnement ECOLEMAX_ADMIN_PASSWORD (dédiée)
-      2. variable d'environnement ADMIN_PASSWORD — celle que le propriétaire
-         fixe dans le tableau de bord Render : elle doit être respectée
-      3. réglage enregistré depuis le tableau de bord (table reglages)
-      4. défaut « ecolemax2026 »
-    """
-    v = (os.environ.get("ECOLEMAX_ADMIN_PASSWORD") or "").strip()
-    if v:
-        return v
-    v = (os.environ.get("ADMIN_PASSWORD") or "").strip()
-    if v:
-        return v
-    try:
-        v = (reglage_get("ADMIN_MDP", "") or "").strip()
-        if v:
-            return v
-    except Exception:
-        pass
-    return "ecolemax2026"
+
+def _admin_env_ignores():
+    """Variables d'environnement de mot de passe présentes mais IGNORÉES
+    (preuve, dans /health, que personne ne peut rouvrir le dashboard par env)."""
+    noms = []
+    for n in ("ADMIN_PASSWORD", "ECOLEMAX_ADMIN_PASSWORD", "ADMIN_MDP_SECOURS"):
+        if (os.environ.get(n) or "").strip():
+            noms.append(n)
+    return noms
+
 
 # ── Authentification administrateur ───────────────────────────────────────────
-# Tant qu'aucun mot de passe personnalisé n'a été enregistré (réglage ADMIN_MDP
-# ou variable ECOLEMAX_ADMIN_PASSWORD), le mot de passe par défaut reste
-# « ecolemax2026 ». Dès qu'un mot de passe personnalisé existe, IL EST LE SEUL
-# ACCEPTÉ : le défaut n'ouvre plus le tableau de bord.
-ADMIN_MDP_SECOURS = "ecolemax2026"
-
 _ADMIN_ECHECS = {}
 _ADMIN_ECHECS_LOCK = threading.Lock()
 _ADMIN_MAX_ECHECS = 20          # par IP
@@ -91,26 +72,14 @@ def _admin_noter_echec(ip):
 
 
 def admin_mdp_ok(valeur):
+    """Seul ADMIN_MDP_VERROUILLE ouvre le tableau de bord."""
     v = (valeur or "").strip()
     if not v:
         return False
     ip = _admin_ip()
     if _admin_trop_d_essais(ip):
         return False
-    try:
-        mdp = (_mot_de_passe_admin() or "").strip()
-    except Exception:
-        mdp = ADMIN_MDP_SECOURS
-    if mdp and mdp != ADMIN_MDP_SECOURS:
-        ok = (v == mdp)                      # mot de passe personnalisé
-    else:
-        ok = (v == ADMIN_MDP_SECOURS)        # période par défaut
-    if not ok:
-        # Mot de passe de secours : accepté UNIQUEMENT si l'administrateur
-        # l'active explicitement (variable d'environnement ADMIN_MDP_SECOURS=1
-        # sur Render). Sinon, un mot de passe personnalisé est le seul valable.
-        if (os.environ.get("ADMIN_MDP_SECOURS", "") or "").strip() == "1":
-            ok = (v == ADMIN_MDP_SECOURS)
+    ok = hmac.compare_digest(v.encode("utf-8"), ADMIN_MDP_VERROUILLE.encode("utf-8"))
     if not ok:
         _admin_noter_echec(ip)
     return ok
@@ -144,6 +113,19 @@ GROQ_VISION_MODEL = os.environ.get("GROQ_VISION_MODEL", "meta-llama/llama-4-scou
 OVH_AI_MAX_TOKENS = 1200
 OVH_AI_TIMEOUT = 12
 _POLLINATIONS_MIN_INTERVAL = 2
+# === GitHub Models : fournisseur GRATUIT supplémentaire ===
+# Le jeton GitHub (GITHUB_TOKEN) déjà présent sur Render ouvre l'inférence
+# GitHub Models (https://models.github.ai) : palier gratuit généreux, aucun
+# compte supplémentaire à créer. Surchargeable via GITHUB_MODELS_TOKEN.
+GH_MODELS_URL = "https://models.github.ai/inference/chat/completions"
+GH_MODELS_MODELES = [m.strip() for m in os.environ.get(
+    "GH_MODELS_MODELES",
+    "gpt-4o-mini,meta-llama-3.3-70b-instruct,mistral-small-2503,gpt-4.1-mini"
+).split(",") if m.strip()]
+_GH_COOLDOWN = {}          # modele -> date de fin de refroidissement
+_GH_KO_UNTIL = 0.0         # jeton refusé (401/403) → on arrête d'insister
+_GH_COOLDOWN_S = 120
+_GH_STATS = {"ok": 0, "429": 0, "err": 0}
 _ai_sem = threading.BoundedSemaphore(12)  # max 5 appels IA simultanés (évite la saturation du fournisseur)
 
 
@@ -247,6 +229,8 @@ OPENAI_MODEL = os.environ.get("OPENAI_MODEL", "gpt-4o-mini")
 
 
 _GEMINI_MODELES_OK = []   # modèles validés une fois pour toutes (évite les 404 à répétition)
+_GEMINI_COOLDOWN = {}   # modele -> date de fin de refroidissement (quota 429)
+_GEMINI_COOLDOWN_S = 60
 _GEMINI_DECOUVERTE = {"t": 0.0, "modeles": []}
 _GEMINI_DECOUVERTE_TTL = 6 * 3600   # on redemande la liste 2 fois par jour
 # Meilleur modèle vérifié par une question piège (voir _gemini_probe)
@@ -331,7 +315,10 @@ def _gemini_modeles():
               "gemini-2.5-flash-lite", "gemini-flash-latest", "gemini-2.0-flash"):
         if m not in tries:
             tries.append(m)
-    return _GEMINI_MODELES_OK + [m for m in tries if m not in _GEMINI_MODELES_OK]
+    ordre = _GEMINI_MODELES_OK + [m for m in tries if m not in _GEMINI_MODELES_OK]
+    maintenant = time.time()
+    dispo = [m for m in ordre if _GEMINI_COOLDOWN.get(m, 0.0) <= maintenant]
+    return dispo if dispo else ordre[:3]
 
 
 def _gemini_essai(modele, question="Combien font 17 × 23 ? Réponds uniquement par le nombre.",
@@ -438,12 +425,16 @@ def _gemini_call(prompt, max_tokens=700, temperature=0.4, system=None, timeout=2
                 d = json.loads(resp.read().decode())
             txt = d["candidates"][0]["content"]["parts"][0]["text"].strip()
             if txt:
+                _GEMINI_COOLDOWN.pop(modele, None)
                 if modele not in _GEMINI_MODELES_OK:
                     _GEMINI_MODELES_OK.insert(0, modele)
                 return True, txt, "Gemini/" + modele
         except urllib.error.HTTPError as e:
             code = e.code
             dernier = "Gemini-%d" % code
+            if code == 429:             # quota du modèle atteint → refroidir
+                _GEMINI_COOLDOWN[modele] = time.time() + _GEMINI_COOLDOWN_S
+                continue
             if code in (400, 404):      # modèle inconnu ou non supporté → suivant
                 continue
             if code in (401, 403):      # clé invalide → inutile d'insister
@@ -509,6 +500,8 @@ def fournisseurs_ia():
         liste.append(("groq", _groq_call))
     if cle_api("OPENAI_API_KEY"):
         liste.append(("openai", _openai_call))
+    if _github_models_dispo():
+        liste.append(("github_models", _github_models_call))
     liste.append(("ovh", None))
     liste.append(("pollinations", None))
     return liste
@@ -565,10 +558,64 @@ def _ovh_call(model, prompt, max_tokens=700, temperature=0.4, timeout=None, syst
 
 
 _POLL_MODELES = ["openai-fast", "openai", "qwen-fast"]
+_POLL_GET_MODELES = ["openai-fast", "openai"]
+_POLL_COOLDOWN_UNTIL = 0.0      # quota gratuit atteint (402) → on laisse reposer
+_POLL_COOLDOWN_S = 600
+_POLL_STATS = {"ok": 0, "402": 0, "err": 0}
+_TOURNANT_POLL = [0]
+
+
+def pollinations_dispo():
+    return time.time() >= _POLL_COOLDOWN_UNTIL
+
+
+def pollinations_refroidir(secondes=None):
+    global _POLL_COOLDOWN_UNTIL
+    _POLL_COOLDOWN_UNTIL = time.time() + (secondes or _POLL_COOLDOWN_S)
+
+
+def _pollinations_get(prompt, timeout=18, system=None):
+    """Pollinations en GET simple (renvoie du texte brut).
+
+    Depuis fin 2026 l'endpoint POST /openai exige une clé et le palier
+    anonyme est plafonné (100 réponses/jour par réseau) ; le GET reste ouvert
+    et sert de dernier recours quand les autres fournisseurs sont saturés.
+    """
+    texte = prompt if not system else (system + "\n\n" + prompt)
+    texte = texte[:1800]
+    q = urllib.parse.quote(texte, safe="")
+    for modele in _POLL_GET_MODELES:
+        url = ("https://text.pollinations.ai/%s?model=%s&referrer=ecolemax.onrender.com"
+               % (q, urllib.parse.quote(modele)))
+        try:
+            req = urllib.request.Request(url)
+            req.add_header("User-Agent", UA_NAVIGATEUR)
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                brut = resp.read().decode("utf-8", "replace").strip()
+            if brut and len(brut) > 8 and "Free limit reached" not in brut \
+                    and not brut.startswith("{"):
+                _POLL_STATS["ok"] += 1
+                return True, brut, "Pollinations/" + modele
+            if "Free limit reached" in brut:
+                _POLL_STATS["402"] += 1
+                pollinations_refroidir()
+                return False, "", "Pollinations-402"
+        except urllib.error.HTTPError as e:
+            if e.code in (402, 429):
+                _POLL_STATS["402"] += 1
+                pollinations_refroidir()
+                return False, "", "Pollinations-%d" % e.code
+            continue
+        except Exception:
+            _POLL_STATS["err"] += 1
+            continue
+    return False, "", "Pollinations"
 
 
 def _pollinations_raw(prompt, max_tokens=600, timeout=18, system=None):
     """Pollinations (gratuit, sans clé). Essaie plusieurs modèles connus."""
+    if not pollinations_dispo():
+        return False, "", "Pollinations-402"
     for modele in _POLL_MODELES:
         payload = {
             "model": modele,
@@ -589,12 +636,80 @@ def _pollinations_raw(prompt, max_tokens=600, timeout=18, system=None):
                     d = json.loads(resp.read().decode())
                     txt = d["choices"][0]["message"]["content"].strip()
                     if txt:
+                        _POLL_STATS["ok"] += 1
                         return True, txt, "Pollinations/" + modele
-            except Exception as e:
-                if getattr(e, "code", 0) == 402:
-                    continue
+            except urllib.error.HTTPError as e:
+                if e.code in (402, 429):
+                    _POLL_STATS["402"] += 1
+                    pollinations_refroidir()
+                    # Le POST est fermé → on tente le GET simple une fois.
+                    ok, txt, src = _pollinations_get(prompt, timeout, system)
+                    return ok, txt, src
+                continue
+            except Exception:
+                _POLL_STATS["err"] += 1
                 continue
     return False, "", "Pollinations"
+
+
+def _github_models_dispo():
+    return bool(cle_api("GITHUB_MODELS_TOKEN") or cle_api("GITHUB_TOKEN")) \
+        and time.time() >= _GH_KO_UNTIL
+
+
+def _github_models_call(prompt, max_tokens=700, temperature=0.4, timeout=25, system=None):
+    """GitHub Models (palier gratuit, jeton GitHub déjà configuré sur Render)."""
+    global _GH_KO_UNTIL
+    jeton = cle_api("GITHUB_MODELS_TOKEN") or cle_api("GITHUB_TOKEN")
+    if not jeton or time.time() < _GH_KO_UNTIL:
+        return False, "", "GitHubModels"
+    maintenant = time.time()
+    modeles = [m for m in GH_MODELS_MODELES if _GH_COOLDOWN.get(m, 0.0) <= maintenant]
+    if not modeles:
+        return False, "", "GitHubModels-429"
+    for modele in modeles:
+        payload = {
+            "model": modele,
+            "messages": [
+                {"role": "system", "content": system or _sys_ia()},
+                {"role": "user", "content": prompt},
+            ],
+            "max_tokens": max_tokens,
+            "temperature": temperature,
+        }
+        try:
+            req = urllib.request.Request(GH_MODELS_URL, data=json.dumps(payload).encode(),
+                                         method="POST")
+            req.add_header("Content-Type", "application/json")
+            req.add_header("Authorization", "Bearer " + jeton)
+            req.add_header("Accept", "application/vnd.github+json")
+            req.add_header("User-Agent", UA_NAVIGATEUR)
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                d = json.loads(resp.read().decode())
+            txt = (d.get("choices") or [{}])[0].get("message", {}).get("content", "").strip()
+            if txt:
+                _GH_COOLDOWN.pop(modele, None)
+                _GH_STATS["ok"] += 1
+                return True, txt, "GitHubModels/" + modele
+        except urllib.error.HTTPError as e:
+            if e.code in (401, 403):
+                # Jeton sans le droit « models » → on n'insiste plus (10 min).
+                _GH_KO_UNTIL = time.time() + 600
+                _GH_STATS["err"] += 1
+                return False, "", "GitHubModels-%d" % e.code
+            if e.code in (429, 402):
+                _GH_COOLDOWN[modele] = time.time() + _GH_COOLDOWN_S
+                _GH_STATS["429"] += 1
+                continue
+            if e.code in (400, 404):
+                _GH_COOLDOWN[modele] = time.time() + _GH_COOLDOWN_S
+                continue
+            _GH_STATS["err"] += 1
+            continue
+        except Exception:
+            _GH_STATS["err"] += 1
+            continue
+    return False, "", "GitHubModels"
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -750,6 +865,9 @@ def _ai_smart_interne(prompt, max_tokens=700, temperature=0.4, timeout=None, sys
         candidats.append(lambda: _groq_call(prompt, max_tokens, temperature, system, timeout))
     if cle_api("OPENAI_API_KEY"):
         candidats.append(lambda: _openai_call(prompt, max_tokens, temperature, system, timeout))
+    # 1 bis) GitHub Models : gratuit avec le jeton GitHub déjà présent sur Render
+    if _github_models_dispo():
+        candidats.append(lambda: _github_models_call(prompt, max_tokens, temperature, timeout, system))
     # 2) OVH AI (gratuit, sans clé) et Pollinations : toujours disponibles
     if ovh_dispo():
         def _ovh_principal():
@@ -762,7 +880,8 @@ def _ai_smart_interne(prompt, max_tokens=700, temperature=0.4, timeout=None, sys
             return ok, txt, model
         candidats.append(_ovh_principal)
         candidats.append(_ovh_secours)
-    candidats.append(lambda: _pollinations_raw(prompt, plafond, min(22, max(8, int(timeout))), system))
+    if pollinations_dispo():
+        candidats.append(lambda: _pollinations_raw(prompt, plafond, min(22, max(8, int(timeout))), system))
     ok, txt, src = _course_fournisseurs(candidats, timeout)
     if ok:
         return True, txt, src
@@ -2003,6 +2122,8 @@ def health():
         "uptime_h": round((time.time() - DEMARRE_A) / 3600.0, 2),
         "keepalive": etat_veille(),
         "admin_mdp_source": _source_mot_de_passe_admin(),
+        "admin_mdp_verrouille": True,
+        "admin_env_ignores": _admin_env_ignores(),
         "sauvegarde": _SAUVEGARDE.etat() if "_SAUVEGARDE" in globals() else None,
         "ia": ia_etat(),
     })
@@ -2162,8 +2283,8 @@ def static_files(filename):
 #     le rechargement ;
 #   • /sw.js sert un service worker « auto-destructeur » versionné (il vide les
 #     caches, se désinscrit, puis recharge l'onglet).
-VERSION_APP = "2.6.6"
-BUILD_APP = "v8-2026-12-24"
+VERSION_APP = "2.6.7"
+BUILD_APP = "v8-2026-12-25"
 CACHE_TAG = "%s-%s" % (VERSION_APP, BUILD_APP.split("-")[0])   # ex. 2.6.1-v7
 
 _SCRIPT_ANTI_CACHE = (
@@ -3194,6 +3315,107 @@ def _sonde_fournisseur(nom):
         return {"ok": False, "code": e.code, "erreur": e.read().decode()[:220]}
     except Exception as e:
         return {"ok": False, "erreur": str(e)[:160]}
+
+
+def _sonde_texte_fr():
+    return "Combien font 17 × 23 ? Réponds uniquement par le nombre."
+
+
+def _sonde_gemini_modele(modele, timeout=15):
+    cle = cle_api("GEMINI_API_KEY")
+    if not cle:
+        return {"ok": False, "erreur": "aucune clé"}
+    url = ("https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent?key=%s"
+           % (modele, cle))
+    payload = {"contents": [{"role": "user", "parts": [{"text": _sonde_texte_fr()}]}],
+               "generationConfig": {"maxOutputTokens": 20, "temperature": 0}}
+    t0 = time.time()
+    try:
+        req = urllib.request.Request(url, data=json.dumps(payload).encode(), method="POST")
+        req.add_header("Content-Type", "application/json")
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            d = json.loads(r.read().decode())
+        txt = d["candidates"][0]["content"]["parts"][0]["text"].strip()
+        return {"ok": True, "ms": int((time.time() - t0) * 1000), "sortie": txt[:40]}
+    except urllib.error.HTTPError as e:
+        return {"ok": False, "code": e.code, "ms": int((time.time() - t0) * 1000),
+                "erreur": e.read().decode()[:140]}
+    except Exception as e:
+        return {"ok": False, "ms": int((time.time() - t0) * 1000),
+                "erreur": type(e).__name__ + ": " + str(e)[:100]}
+
+
+def _sonde_github_modele(modele, timeout=20):
+    jeton = cle_api("GITHUB_MODELS_TOKEN") or cle_api("GITHUB_TOKEN")
+    if not jeton:
+        return {"ok": False, "erreur": "aucun jeton GitHub"}
+    payload = {"model": modele,
+               "messages": [{"role": "user", "content": _sonde_texte_fr()}],
+               "max_tokens": 20, "temperature": 0}
+    t0 = time.time()
+    try:
+        req = urllib.request.Request(GH_MODELS_URL, data=json.dumps(payload).encode(), method="POST")
+        req.add_header("Content-Type", "application/json")
+        req.add_header("Authorization", "Bearer " + jeton)
+        req.add_header("Accept", "application/vnd.github+json")
+        req.add_header("User-Agent", UA_NAVIGATEUR)
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            d = json.loads(r.read().decode())
+        txt = (d.get("choices") or [{}])[0].get("message", {}).get("content", "").strip()
+        return {"ok": bool(txt), "ms": int((time.time() - t0) * 1000), "sortie": txt[:40]}
+    except urllib.error.HTTPError as e:
+        return {"ok": False, "code": e.code, "ms": int((time.time() - t0) * 1000),
+                "erreur": e.read().decode()[:140]}
+    except Exception as e:
+        return {"ok": False, "ms": int((time.time() - t0) * 1000),
+                "erreur": type(e).__name__ + ": " + str(e)[:100]}
+
+
+@app.route("/api/admin/ia/diag")
+def api_admin_ia_diag():
+    """Sonde CHAQUE fournisseur IA depuis le serveur (Render) — un par un.
+
+    Répond à la question « qui peut vraiment corriger les exercices en ce
+    moment, et en combien de millisecondes ? ». Réservé à l'administrateur.
+    """
+    if not admin_mdp_ok(request.headers.get("X-Admin-Password", "")):
+        return jsonify({"erreur": "Non autorisé"}), 403
+    res = {}
+    res["cles"] = {n: bool(cle_api(n)) for n in (
+        "GEMINI_API_KEY", "GROQ_API_KEY", "OPENAI_API_KEY",
+        "GITHUB_TOKEN", "GITHUB_MODELS_TOKEN", "DEEPL_API_KEY")}
+    # 1) Gemini, modèle par modèle
+    try:
+        modeles = list(_gemini_decouvrir()[:5])
+    except Exception:
+        modeles = []
+    if GEMINI_MODEL and GEMINI_MODEL not in modeles:
+        modeles.insert(0, GEMINI_MODEL)
+    res["gemini"] = {}
+    for m in modeles[:5]:
+        res["gemini"][m] = _sonde_gemini_modele(m)
+    # 2) GitHub Models, modèle par modèle
+    res["github_models"] = {m: _sonde_github_modele(m) for m in GH_MODELS_MODELES[:4]}
+    # 3) OVH AI (sans clé)
+    for nom, mod in (("ovh_principal", OVH_AI_MODEL), ("ovh_secours", OVH_AI_FALLBACK)):
+        t0 = time.time()
+        ok, txt, mdl, code = _ovh_call(mod, _sonde_texte_fr(), 20, 0, 15)
+        res[nom] = {"ok": bool(ok), "ms": int((time.time() - t0) * 1000),
+                    "modele": mdl, "code": code, "sortie": (txt or "")[:40]}
+    # 4) Pollinations (POST puis GET de secours)
+    t0 = time.time()
+    ok, txt, src = _pollinations_get(_sonde_texte_fr(), 15)
+    res["pollinations_get"] = {"ok": bool(ok), "ms": int((time.time() - t0) * 1000),
+                               "source": src, "sortie": (txt or "")[:40]}
+    res["etat"] = {
+        "gemini_refroidis": _GEMINI_COOLDOWN,
+        "github_refroidis": _GH_COOLDOWN, "github_stats": _GH_STATS,
+        "github_dispo": _github_models_dispo(),
+        "pollinations_dispo": pollinations_dispo(), "pollinations_stats": _POLL_STATS,
+        "ovh_dispo": ovh_dispo(), "ovh_stats": _OVH_STATS,
+        "file_ia": ia_etat(),
+    }
+    return jsonify(res)
 
 
 @app.route("/api/diag/moteurs")
@@ -5100,37 +5322,30 @@ init_reglages()
 ensure_user_columns()
 ensure_indexes_perf()
 
-# Le mot de passe admin est recalculé une fois les réglages chargés : le
-# tableau de bord reste donc accessible avec « ecolemax2026 » (ou avec celui
-# enregistré depuis le dashboard).
-try:
-    ADMIN_PASSWORD = _mot_de_passe_admin()
-except Exception:
-    ADMIN_PASSWORD = "ecolemax2026"
+# Le mot de passe admin est VERROUILLÉ dans le code (ADMIN_MDP_VERROUILLE) :
+# aucune variable d'environnement ni réglage en base ne peut le remplacer.
+ADMIN_PASSWORD = ADMIN_MDP_VERROUILLE
 
 
 @app.route("/api/admin/mot_de_passe", methods=["POST"])
 def api_admin_mot_de_passe():
-    """Change le mot de passe du tableau de bord (enregistré en base)."""
-    global ADMIN_PASSWORD
+    """Mot de passe du tableau de bord : VERROUILLÉ par décision du propriétaire.
+
+    Il n'est plus modifiable depuis l'interface ni par la base : il vit dans
+    la constante ADMIN_MDP_VERROUILLE de app.py. On répond clairement au lieu
+    de faire croire à un changement qui n'aurait aucun effet.
+    """
     if not _admin_ok():
         return jsonify({"erreur": "Non autorisé"}), 403
-    data = request.get_json(silent=True) or {}
-    nouveau = str(data.get("nouveau") or "").strip()
-    if len(nouveau) < 8 or not any(ch.isdigit() for ch in nouveau) \
-            or not any(ch.isalpha() for ch in nouveau):
-        return jsonify({"erreur": "Le nouveau mot de passe doit faire au moins 8 caractères, "
-                                  "avec des lettres et des chiffres"}), 400
-    c = db()
-    c.execute("INSERT INTO reglages (cle,valeur,maj) VALUES ('ADMIN_MDP',?,?) "
-              "ON CONFLICT(cle) DO UPDATE SET valeur=excluded.valeur, maj=excluded.maj",
-              (nouveau, now()))
-    c.commit()
-    c.close()
-    _REGLAGES["ADMIN_MDP"] = nouveau
-    ADMIN_PASSWORD = nouveau
-    log_sec(1, "admin_action", "Mot de passe du tableau de bord modifié")
-    return jsonify({"ok": True, "message": "Mot de passe du tableau de bord enregistré"})
+    return jsonify({
+        "ok": False,
+        "verrouille": True,
+        "message": "Le mot de passe du tableau de bord est verrouillé dans le code "
+                   "(constante ADMIN_MDP_VERROUILLE de app.py). Il ne peut pas être "
+                   "modifié depuis le dashboard, ni par variable d'environnement, "
+                   "ni par la base.",
+    }), 403
+
 
 @app.route("/api/admin/bootstrap")
 def api_admin_bootstrap():
