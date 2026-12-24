@@ -13,16 +13,43 @@ DB_PATH = os.environ.get("DB_PATH", os.path.join(os.path.dirname(os.path.abspath
 ADMIN_PASSWORD = "ecolemax2026"
 
 
+def _source_mot_de_passe_admin():
+    """D'où vient le mot de passe admin actif (diagnostic, jamais la valeur)."""
+    if (os.environ.get("ECOLEMAX_ADMIN_PASSWORD") or "").strip():
+        return "env:ECOLEMAX_ADMIN_PASSWORD"
+    if (os.environ.get("ADMIN_PASSWORD") or "").strip():
+        return "env:ADMIN_PASSWORD"
+    try:
+        if (reglage_get("ADMIN_MDP", "") or "").strip():
+            return "base:reglages.ADMIN_MDP"
+    except Exception:
+        pass
+    return "defaut"
+
+
 def _mot_de_passe_admin():
-    """Mot de passe admin effectif (table reglages > env dédiée > défaut)."""
+    """Mot de passe admin effectif.
+
+    Ordre de priorité :
+      1. variable d'environnement ECOLEMAX_ADMIN_PASSWORD (dédiée)
+      2. variable d'environnement ADMIN_PASSWORD — celle que le propriétaire
+         fixe dans le tableau de bord Render : elle doit être respectée
+      3. réglage enregistré depuis le tableau de bord (table reglages)
+      4. défaut « ecolemax2026 »
+    """
+    v = (os.environ.get("ECOLEMAX_ADMIN_PASSWORD") or "").strip()
+    if v:
+        return v
+    v = (os.environ.get("ADMIN_PASSWORD") or "").strip()
+    if v:
+        return v
     try:
         v = (reglage_get("ADMIN_MDP", "") or "").strip()
         if v:
             return v
     except Exception:
         pass
-    v = (os.environ.get("ECOLEMAX_ADMIN_PASSWORD") or "").strip()
-    return v or "ecolemax2026"
+    return "ecolemax2026"
 
 # ── Authentification administrateur ───────────────────────────────────────────
 # Tant qu'aucun mot de passe personnalisé n'a été enregistré (réglage ADMIN_MDP
@@ -1912,6 +1939,7 @@ def health():
         "uptime_s": int(time.time() - DEMARRE_A),
         "uptime_h": round((time.time() - DEMARRE_A) / 3600.0, 2),
         "keepalive": etat_veille(),
+        "admin_mdp_source": _source_mot_de_passe_admin(),
         "sauvegarde": _SAUVEGARDE.etat() if "_SAUVEGARDE" in globals() else None,
         "ia": ia_etat(),
     })
