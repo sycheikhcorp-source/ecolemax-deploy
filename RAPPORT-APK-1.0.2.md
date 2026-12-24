@@ -56,6 +56,25 @@ cd apk-build && bash construire-apk.sh   # aapt2 -> javac -> d8 -> zipalign -> a
 Le script `apk-build/construire-apk.sh` refait l'APK de bout en bout et réimprime les
 vérifications de signature et d'alignement.
 
+## Vérifications faites en ligne (24/12/2026, 11h45 UTC)
+
+| Contrôle | Résultat |
+|---|---|
+| `GET /EcoleMax.apk` | ✅ 200 · 149 377 octets · SHA-256 identique au fichier construit |
+| Signature du fichier **téléchargé depuis Render** | ✅ v1 + v2 + v3 · même clé (empreinte `d032ac58…`) |
+| Alignement du fichier téléchargé | ✅ `zipalign -c 4` |
+| Manifeste du fichier téléchargé | ✅ `sn.ecolemax.app` 1.0.2 (code 3) · minSdk 23 · targetSdk 36 |
+| Assets embarqués | ✅ `index.html` + `app.js` (syntaxe vérifiée) + API injectée `https://ecolemax.onrender.com` |
+| Site, app élève, dashboard, page de téléchargement | ✅ HTTP 200 |
+| Inscription réelle (canal « app ») puis connexion du **même compte** sur le site | ✅ compte créé, visible immédiatement dans le dashboard admin (canal *app*, dernière activité *site*) |
+| Dashboard admin : stats, liste utilisateurs, suppression | ✅ (les 2 comptes de test créés pour la vérification ont été supprimés) |
+| Professeur IA (`/api/ai/ask`) | ✅ 200 (moteur local ÉcoleMax, 0,8 s) |
+| `/health` | ✅ version 2.5.0 · build v4-2026-12-24 |
+
+> **Incident corrigé au passage** : un APK périmé (1.0.1, targetSdk 34) réapparaissait sur
+> `/EcoleMax.apk` après chaque démarrage du serveur. La route sert désormais en priorité un
+> fichier versionné (`EcoleMax-1.0.2.apk`), ce qui rend le téléchargement déterministe.
+
 ## Installation sur un téléphone
 
 1. Ouvrir https://ecolemax.onrender.com/telecharger.html sur le téléphone (ou scanner le QR du site).
