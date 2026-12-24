@@ -10,6 +10,7 @@ function fmtIA(t){
      .replace(/\\beta/g,"β").replace(/\\theta/g,"θ").replace(/\\Delta/g,"Δ").replace(/\\degree/g,"°")
      .replace(/\\,|\\;|\\!/g," ").replace(/\\left|\\right/g,"").replace(/\\text\{([^{}]*)\}/g,"$1").replace(/\\[a-zA-Z]+/g,"");
   t=t.replace(/\^\{?2\}?/g,"²").replace(/\^\{?3\}?/g,"³").replace(/\^\{([^{}]*)\}/g,"^$1");
+  t=t.replace(/\{([^{}]*)\}/g,"$1");
   t=t.replace(/\*\*([^*]+)\*\*/g,"<b>$1</b>").replace(/__([^_]+)__/g,"<b>$1</b>");
   t=t.replace(/^\s*#{1,6}\s*(.+)$/gm,"<b>$1</b>");
   t=t.replace(/\n/g,"<br>");
