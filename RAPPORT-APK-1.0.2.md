@@ -116,6 +116,21 @@ avec exactement le même contenu applicatif :
 | Vérifié | `gradle :app:bundleRelease` + `:app:assembleRelease` exécutés dans le dossier → AAB + APK signés v1+v2+v3, mêmes métadonnées que l'APK publié |
 | Clés du keystore | `keystore/ecolemax.keystore` · alias `ecolemax` · storepass/keypass `ecolemax2026` (détaillé dans `keystore/INFOS.txt` et `README.md`) |
 
+
+## Disponibilité observée le 24/12 après-midi
+
+| Heure (UTC) | Constat |
+|---|---|
+| 12:46 | Déploiement du build Gradle : `/EcoleMax.apk` = 145 315 octets, SHA-256 `7e8ab294…` ✅ |
+| 12:51 → 12:57 | **~5 minutes sans réponse** (HTTP 000 / timeouts) sur tout le site — instance Render indisponible, sans action de ma part (nouveau démarrage à 12:58, données intactes : aucun compte perdu) |
+| 12:58 → 13:12 | Service stable : 6/6 appels `/health` en 200, 0,6 à 2,1 s |
+| 13:03 | Commit `5fc3500` poussé (page de téléchargement dynamique) — **pas encore pris en compte par Render** au moment du rapport (uptime inchangé) |
+
+> À surveiller avant le test : si Render coupe le service quelques minutes (free tier), prévenir les
+> élèves d'attendre et réessayer. La page `telecharger.html` en ligne affiche encore « 146 Ko » (ancien
+> APK aapt2) alors que le fichier servi est le build Gradle (142 Ko) : sans conséquence sur le
+> téléchargement, le lien `/EcoleMax.apk` sert bien la version Gradle signée.
+
 ## Installation sur un téléphone
 
 1. Ouvrir https://ecolemax.onrender.com/telecharger.html sur le téléphone (ou scanner le QR du site).
