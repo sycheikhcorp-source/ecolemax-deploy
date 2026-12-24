@@ -1,0 +1,66 @@
+# ÉcoleMax — APK 1.0.2 (Android 6 → Android 16)
+
+**24 décembre 2026** · paquet `sn.ecolemax.app` · versionCode **3** · versionName **1.0.2**
+
+## Fichier livré
+
+| Élément | Valeur |
+|---|---|
+| Fichier | `EcoleMax.apk` (racine du dépôt) — copie d'archive : `projet/telechargements/EcoleMax-1.0.2.apk` |
+| Taille | 149 377 octets (146 Ko) |
+| SHA-256 | `00bd28b5390b8a4c10de0326ee3f7947d4dd575acf95c7152394bfee7b9b36b5` |
+| Lien public | https://ecolemax.onrender.com/EcoleMax.apk |
+
+## Compatibilité (vérifiée avec `aapt2` + `apksigner`)
+
+| Point de contrôle | Résultat |
+|---|---|
+| minSdk | **23** → Android 6.0 et plus (couvre Android 12, 13, 14, 15, 16) |
+| targetSdk | **36** (Android 16) — niveau exigé par Google Play depuis le 31/08/2026 |
+| compileSdk | 36 (build-tools 36.0.0, plateforme android-36) |
+| Signature v1 (JAR) | ✅ |
+| Signature v2 (APK Signature Scheme v2) | ✅ (obligatoire depuis Android 12) |
+| Signature v3 | ✅ |
+| Alignement ZIP (`zipalign -c 4`) | ✅ |
+| Clé de signature | `CN=EcoleMax, OU=Mobile, O=EcoleMax, L=Dakar, C=SN` |
+| Empreinte SHA-256 de la clé | `d032ac58744e0948b468ed621b486aac0fae708d8853a9cf3a912151bc55dd05` |
+
+> La clé est **la même que pour 1.0.0 et 1.0.1** : les élèves déjà équipés mettent à jour
+> par simple installation par-dessus, sans désinstaller et sans perdre leur compte.
+
+## Ce qui a été amélioré dans cette version
+
+1. **targetSdk 36** (au lieu de 34) — installable et accepté sur les Android de dernière génération.
+2. **Icône adaptative** (`mipmap-anydpi-v26` + `monochrome`) — l'icône s'adapte aux masques
+   ronds / carrés / « squircle » des lanceurs Android 8 → 16, et suit le thème dynamique Android 13+.
+3. **Mode bord à bord** (obligatoire à partir d'Android 15) : les zones système (barre d'état,
+   barre de navigation, encoche, clavier) sont gérées proprement — plus de contenu masqué.
+4. **Sélecteur de photo natif** : le bouton « photo » de l'app ouvre la galerie du téléphone
+   (avant : rien ne se passait, la WebView ignorait le champ fichier).
+5. **Accès `file://` + CORS débloqué** dans la WebView : l'application embarquée
+   (`assets/www/index.html`) peut appeler l'API `https://ecolemax.onrender.com`.
+6. **Liens externes** (WhatsApp, tel:, mailto:, autres sites) ouverts dans le navigateur du téléphone
+   tandis que le site ÉcoleMax reste dans l'application.
+7. **Navigateur intégré** : retour arrière Android géré, état de la page conservé (rotation, veille),
+   cache et stockage local activés (session conservée entre deux ouvertures).
+8. **Agent utilisateur** enrichi (`EcoleMaxApp/1.0.2`) pour identifier les connexions venant de l'app.
+9. **Thème système clair/sombre des barres** géré (icônes de barre d'état lisibles).
+
+## Comment reconstruire (reproductible)
+
+```bash
+# Outils : JDK 17 + build-tools 36.0.0 + plateforme android-36
+cd apk-build && bash construire-apk.sh   # aapt2 -> javac -> d8 -> zipalign -> apksigner v1+v2+v3
+```
+
+Le script `apk-build/construire-apk.sh` refait l'APK de bout en bout et réimprime les
+vérifications de signature et d'alignement.
+
+## Installation sur un téléphone
+
+1. Ouvrir https://ecolemax.onrender.com/telecharger.html sur le téléphone (ou scanner le QR du site).
+2. Télécharger l'APK, puis « Installer » (autoriser « Installer des applications inconnues » pour le navigateur).
+3. Se connecter avec le compte créé sur le site : **le même compte fonctionne sur le site, dans l'app et dans le dashboard**.
+
+⚠️ Les élèves qui avaient installé l'ancienne application `com.ecolemax.app` (v2.4.x, signée avec une
+autre clé) doivent la désinstaller : la nouvelle porte l'identifiant `sn.ecolemax.app`.
