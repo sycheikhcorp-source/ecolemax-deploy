@@ -708,6 +708,7 @@ $('nav').addEventListener('click', ev => {
   if (v) v.classList.add('on');
   if (b.dataset.v === 'rappels') loadEcheances();
   if (b.dataset.v === 'plans') loadPlans();
+  if (b.dataset.v === 'abonnes' || b.dataset.v === 'utilisateurs') loadUsersList();
 });
 
 /* ---------------- LIVE ---------------- */
@@ -1046,7 +1047,8 @@ function renderAll(d){
     .map(n => `<div class="health-item"><span class="dot" style="background:#1565d8"></span>${n} · opérationnel</div>`).join('');
   $('badge-health').textContent = '5/5 en ligne';
 
-  loadUsersList(d);
+  // Liste des abonnés chargée seulement quand l'onglet est ouvert (chargement différé)
+  if (document.querySelector('#v-abonnes.on, #v-utilisateurs.on')) loadUsersList(d);
 }
 
 function loadUsersList(d){
