@@ -339,6 +339,26 @@ class Sauvegarde:
             self.en_pause_until = time.time() + 600
         return ok
 
+    def pousser_maintenant(self):
+        """Sauvegarde immédiate, non bloquante (appelée après une inscription
+        ou une activation de paiement). Réduit la fenêtre de perte à quelques
+        secondes au lieu des 2 minutes de la boucle de fond."""
+        import threading
+        if getattr(self, "_en_cours", False):
+            return False
+        self._en_cours = True
+
+        def tache():
+            try:
+                self.cycle(force=True)
+            except Exception as e:
+                self.derniere_erreur = "immediat: %s" % e
+            finally:
+                self._en_cours = False
+
+        threading.Thread(target=tache, daemon=True, name="sauvegarde-immediat").start()
+        return True
+
     def demarrer(self):
         import threading
 

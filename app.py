@@ -2281,6 +2281,21 @@ def api_quiz_universel():
                     "categories": len(set(q.get("categorie") for q in result))})
 
 
+def _sauvegarde_immediate(raison=""):
+    """Pousse tout de suite les donnees des eleves vers GitHub (non bloquant).
+
+    Le disque Render est ephemere : sans cette sauvegarde immediate, un
+    redeploiement survenant dans les 2 minutes suivant une inscription
+    effacerait le compte. Utilisee par l'inscription et l'activation."""
+    try:
+        _SAUVEGARDE.pousser_maintenant()
+    except Exception as e:
+        try:
+            print("[sauvegarde] immediate impossible: %s" % e, flush=True)
+        except Exception:
+            pass
+
+
 @app.route("/api/register", methods=["POST"])
 def api_register():
     data = request.get_json(silent=True) or {}
@@ -2321,6 +2336,7 @@ def api_register():
     c.commit()
     c.close()
     log_sec(uid, "inscription", "Nouvel élève via " + canal)
+    _sauvegarde_immediate("inscription")
     return jsonify({"ok":True,"token":jwt_create(uid),"user":{"id":uid,"pseudo":pseudo,"canal":canal},
                     "canal":canal,
                     "code_recuperation":code_recup,
@@ -3079,6 +3095,7 @@ def api_admin_abonnement_confirm():
     c.commit()
     c.close()
     log_sec(1, "admin_action", "Admin a confirmé abonnement " + plan_code + " pour user " + str(uid))
+    _sauvegarde_immediate("abonnement confirme")
     return jsonify({"ok":True, "message":"Abonnement confirmé pour " + u["pseudo"]})
 
 
@@ -3161,6 +3178,7 @@ def api_admin_abonnement_confirmer_id():
         log_sec(a["user_id"], "paiement_confirm",
                 "%s — %s, %s FCFA : paiement validé par l'administrateur" % (
                     _p["reference"], _p["method"], _p["montant"]))
+    _sauvegarde_immediate("abonnement active")
     return jsonify({"ok":True, "message":"Abonnement activé", "expire":expire,
                     "paiements_confirmes": [dict(p) for p in paiements_lies]})
 
@@ -3422,6 +3440,7 @@ def api_register_verify():
     c.execute("UPDATE sms_codes SET used=1 WHERE id=?",(sms["id"],))
     c.execute("UPDATE users SET phone_verified=1 WHERE id=?",(u["id"],)) if "phone_verified" in [r[1] for r in c.execute("PRAGMA table_info(users)")] else None
     c.commit(); c.close()
+    _sauvegarde_immediate("inscription sms")
     return jsonify({"ok":True,"verifie":True})
 
 @app.route("/api/contact", methods=["POST"])
