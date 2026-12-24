@@ -18,6 +18,10 @@ Preuve en ligne : `https://ecolemax.onrender.com/health` →
 `uptime_h` continue de grimper : c'est la preuve que l'instance ne s'est pas rendormie.
 3 tentatives à 20 s d'intervalle sont faites avant de déclarer un échec.
 
+**Mesure réelle** : après un déploiement, `uptime_s` continue de grimper pendant
+plus de 20 minutes sans aucune visite extérieure (vérifié le 24/12/2026) — l'instance
+ne se rendort donc pas.
+
 ## 2. Veille externe de secours (GitHub Actions) — 1 clic à activer
 Le fichier `veille/keepalive-github-actions.yml` pingue le site toutes les 5 minutes
 depuis les serveurs de GitHub. Il suffit de le déplacer dans `.github/workflows/` :
