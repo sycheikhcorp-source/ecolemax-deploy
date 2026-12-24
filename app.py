@@ -119,19 +119,6 @@ GROQ_VISION_MODEL = os.environ.get("GROQ_VISION_MODEL", "meta-llama/llama-4-scou
 OVH_AI_MAX_TOKENS = 1200
 OVH_AI_TIMEOUT = 12
 _POLLINATIONS_MIN_INTERVAL = 2
-# === GitHub Models : fournisseur GRATUIT supplémentaire ===
-# Le jeton GitHub (GITHUB_TOKEN) déjà présent sur Render ouvre l'inférence
-# GitHub Models (https://models.github.ai) : palier gratuit généreux, aucun
-# compte supplémentaire à créer. Surchargeable via GITHUB_MODELS_TOKEN.
-GH_MODELS_URL = "https://models.github.ai/inference/chat/completions"
-GH_MODELS_MODELES = [m.strip() for m in os.environ.get(
-    "GH_MODELS_MODELES",
-    "gpt-4o-mini,meta-llama-3.3-70b-instruct,mistral-small-2503,gpt-4.1-mini"
-).split(",") if m.strip()]
-_GH_COOLDOWN = {}          # modele -> date de fin de refroidissement
-_GH_KO_UNTIL = 0.0         # jeton refusé (401/403) → on arrête d'insister
-_GH_COOLDOWN_S = 120
-_GH_STATS = {"ok": 0, "429": 0, "err": 0}
 _ai_sem = threading.BoundedSemaphore(12)  # max 5 appels IA simultanés (évite la saturation du fournisseur)
 
 
@@ -506,8 +493,6 @@ def fournisseurs_ia():
         liste.append(("groq", _groq_call))
     if cle_api("OPENAI_API_KEY"):
         liste.append(("openai", _openai_call))
-    if _github_models_dispo():
-        liste.append(("github_models", _github_models_call))
     liste.append(("ovh", None))
     liste.append(("pollinations", None))
     return liste
@@ -658,74 +643,6 @@ def _pollinations_raw(prompt, max_tokens=600, timeout=18, system=None):
     return False, "", "Pollinations"
 
 
-def _github_models_dispo():
-    return bool(cle_api("GITHUB_MODELS_TOKEN") or cle_api("GITHUB_TOKEN")) \
-        and time.time() >= _GH_KO_UNTIL
-
-
-def _github_models_call(prompt, max_tokens=700, temperature=0.4, timeout=25, system=None):
-    """GitHub Models (palier gratuit, jeton GitHub déjà configuré sur Render)."""
-    global _GH_KO_UNTIL
-    jeton = cle_api("GITHUB_MODELS_TOKEN") or cle_api("GITHUB_TOKEN")
-    if not jeton or time.time() < _GH_KO_UNTIL:
-        return False, "", "GitHubModels"
-    maintenant = time.time()
-    modeles = [m for m in GH_MODELS_MODELES if _GH_COOLDOWN.get(m, 0.0) <= maintenant]
-    if not modeles:
-        return False, "", "GitHubModels-429"
-    for modele in modeles:
-        payload = {
-            "model": modele,
-            "messages": [
-                {"role": "system", "content": system or _sys_ia()},
-                {"role": "user", "content": prompt},
-            ],
-            "max_tokens": max_tokens,
-            "temperature": temperature,
-        }
-        try:
-            req = urllib.request.Request(GH_MODELS_URL, data=json.dumps(payload).encode(),
-                                         method="POST")
-            req.add_header("Content-Type", "application/json")
-            req.add_header("Authorization", "Bearer " + jeton)
-            req.add_header("Accept", "application/vnd.github+json")
-            req.add_header("User-Agent", UA_NAVIGATEUR)
-            with urllib.request.urlopen(req, timeout=timeout) as resp:
-                brut = resp.read().decode("utf-8", "replace")
-            try:
-                d = json.loads(brut)
-            except Exception:
-                # Réponse HTML/texte (jeton sans le droit « models ») → on arrête
-                # d'insister 10 minutes, sans pénaliser les élèves.
-                _GH_KO_UNTIL = time.time() + 600
-                _GH_STATS["err"] += 1
-                return False, "", "GitHubModels-reponse-invalide"
-            txt = (d.get("choices") or [{}])[0].get("message", {}).get("content", "").strip()
-            if txt:
-                _GH_COOLDOWN.pop(modele, None)
-                _GH_STATS["ok"] += 1
-                return True, txt, "GitHubModels/" + modele
-        except urllib.error.HTTPError as e:
-            if e.code in (401, 403):
-                # Jeton sans le droit « models » → on n'insiste plus (10 min).
-                _GH_KO_UNTIL = time.time() + 600
-                _GH_STATS["err"] += 1
-                return False, "", "GitHubModels-%d" % e.code
-            if e.code in (429, 402):
-                _GH_COOLDOWN[modele] = time.time() + _GH_COOLDOWN_S
-                _GH_STATS["429"] += 1
-                continue
-            if e.code in (400, 404):
-                _GH_COOLDOWN[modele] = time.time() + _GH_COOLDOWN_S
-                continue
-            _GH_STATS["err"] += 1
-            continue
-        except Exception:
-            _GH_STATS["err"] += 1
-            continue
-    return False, "", "GitHubModels"
-
-
 # ─────────────────────────────────────────────────────────────────────────────
 # FILE D'ATTENTE IA + RÉESSAI AUTOMATIQUE
 #
@@ -741,9 +658,9 @@ def _github_models_call(prompt, max_tokens=700, temperature=0.4, timeout=25, sys
 #     au lieu de laisser la requête expirer en 502 côté proxy.
 # ─────────────────────────────────────────────────────────────────────────────
 IA_MAX_CONCURRENT = max(1, int(os.environ.get("IA_MAX_CONCURRENT", "3")))
-IA_BUDGET = max(5.0, float(os.environ.get("IA_BUDGET", "45")))        # s / requête
+IA_BUDGET = max(5.0, float(os.environ.get("IA_BUDGET", "30")))        # s / requête
 IA_ATTENTE_MAX = max(1.0, float(os.environ.get("IA_ATTENTE_MAX", "10")))
-IA_ESSAIS = max(1, int(os.environ.get("IA_ESSAIS", "2")))
+IA_ESSAIS = max(1, int(os.environ.get("IA_ESSAIS", "4")))
 
 _IA_SEM = threading.BoundedSemaphore(IA_MAX_CONCURRENT)
 _IA_ETAT = {"en_file": 0, "en_cours": 0, "servis": 0, "occupes": 0, "max_en_cours": 0}
@@ -814,8 +731,12 @@ def ai_smart(prompt, max_tokens=700, temperature=0.4, timeout=None, system=None)
             if ok:
                 return True, txt, src
             dernier = src or dernier
-            if essai + 1 < IA_ESSAIS and (IA_BUDGET - (time.time() - debut)) > 5.0:
-                time.sleep(1.0)
+            reste = IA_BUDGET - (time.time() - debut)
+            if essai + 1 < IA_ESSAIS and reste > 4.0:
+                # Fournisseur saturé (429) : on garde la requête quelques
+                # secondes et on réessaie, au lieu de renvoyer « occupé »
+                # immédiatement à l'élève. Les tentatives s'espacent.
+                time.sleep(max(0.5, min(3.5, 1.5 * (essai + 1), reste - 3.0)))
                 continue
             break
         return False, "", dernier
@@ -879,9 +800,6 @@ def _ai_smart_interne(prompt, max_tokens=700, temperature=0.4, timeout=None, sys
         candidats.append(lambda: _groq_call(prompt, max_tokens, temperature, system, timeout))
     if cle_api("OPENAI_API_KEY"):
         candidats.append(lambda: _openai_call(prompt, max_tokens, temperature, system, timeout))
-    # 1 bis) GitHub Models : gratuit avec le jeton GitHub déjà présent sur Render
-    if _github_models_dispo():
-        candidats.append(lambda: _github_models_call(prompt, max_tokens, temperature, timeout, system))
     # 2) OVH AI (gratuit, sans clé) et Pollinations : toujours disponibles
     if ovh_dispo():
         def _ovh_principal():
@@ -3225,8 +3143,12 @@ def api_admin_cles_etat():
     fichiers = {}
     for f in sorted(_glob.glob("/etc/secrets/*")):
         try:
+            brut = open(f, encoding="utf-8").read()
+            # On masque les valeurs de secrets (XXX_KEY=valeur) avant l'aperçu.
+            masque = re.sub(r"(?i)([A-Z0-9_]*(?:KEY|TOKEN|SECRET|PASS|CLE)[A-Z0-9_]*\s*[=:]\s*)(\S+)",
+                            lambda m: m.group(1) + m.group(2)[:3] + "…(masqué)", brut)
             fichiers[f] = {"taille": os.path.getsize(f),
-                           "apercu": open(f, encoding="utf-8").read()[:60].replace("\n", " | ")}
+                           "apercu": masque[:80].replace("\n", " | ")}
         except Exception as e:
             fichiers[f] = {"erreur": str(e)}
     env = sorted([k for k in os.environ if any(x in k for x in ("KEY", "DEEPL", "GEMINI", "GROQ", "OPENAI"))])
@@ -3374,38 +3296,6 @@ def _sonde_gemini_modele(modele, timeout=15):
                 "erreur": type(e).__name__ + ": " + str(e)[:100]}
 
 
-def _sonde_github_modele(modele, timeout=20):
-    jeton = cle_api("GITHUB_MODELS_TOKEN") or cle_api("GITHUB_TOKEN")
-    if not jeton:
-        return {"ok": False, "erreur": "aucun jeton GitHub"}
-    payload = {"model": modele,
-               "messages": [{"role": "user", "content": _sonde_texte_fr()}],
-               "max_tokens": 20, "temperature": 0}
-    t0 = time.time()
-    try:
-        req = urllib.request.Request(GH_MODELS_URL, data=json.dumps(payload).encode(), method="POST")
-        req.add_header("Content-Type", "application/json")
-        req.add_header("Authorization", "Bearer " + jeton)
-        req.add_header("Accept", "application/vnd.github+json")
-        req.add_header("User-Agent", UA_NAVIGATEUR)
-        with urllib.request.urlopen(req, timeout=timeout) as r:
-            ct = (r.headers.get("Content-Type") or "")
-            brut = r.read().decode("utf-8", "replace")
-        try:
-            d = json.loads(brut)
-        except Exception:
-            return {"ok": False, "ms": int((time.time() - t0) * 1000),
-                    "content_type": ct, "brut": brut[:200]}
-        txt = (d.get("choices") or [{}])[0].get("message", {}).get("content", "").strip()
-        return {"ok": bool(txt), "ms": int((time.time() - t0) * 1000), "sortie": txt[:40]}
-    except urllib.error.HTTPError as e:
-        return {"ok": False, "code": e.code, "ms": int((time.time() - t0) * 1000),
-                "erreur": e.read().decode()[:300]}
-    except Exception as e:
-        return {"ok": False, "ms": int((time.time() - t0) * 1000),
-                "erreur": type(e).__name__ + ": " + str(e)[:100]}
-
-
 @app.route("/api/admin/ia/diag")
 def api_admin_ia_diag():
     """Sonde CHAQUE fournisseur IA depuis le serveur (Render) — un par un.
@@ -3418,7 +3308,7 @@ def api_admin_ia_diag():
     res = {}
     res["cles"] = {n: bool(cle_api(n)) for n in (
         "GEMINI_API_KEY", "GROQ_API_KEY", "OPENAI_API_KEY",
-        "GITHUB_TOKEN", "GITHUB_MODELS_TOKEN", "DEEPL_API_KEY")}
+        "GITHUB_TOKEN", "DEEPL_API_KEY")}
     # 1) Gemini, modèle par modèle
     try:
         modeles = list(_gemini_decouvrir()[:5])
@@ -3429,8 +3319,6 @@ def api_admin_ia_diag():
     res["gemini"] = {}
     for m in modeles[:5]:
         res["gemini"][m] = _sonde_gemini_modele(m)
-    # 2) GitHub Models, modèle par modèle
-    res["github_models"] = {m: _sonde_github_modele(m) for m in GH_MODELS_MODELES[:4]}
     # 3) OVH AI (sans clé)
     for nom, mod in (("ovh_principal", OVH_AI_MODEL), ("ovh_secours", OVH_AI_FALLBACK)):
         t0 = time.time()
@@ -3444,8 +3332,6 @@ def api_admin_ia_diag():
                                "source": src, "sortie": (txt or "")[:40]}
     res["etat"] = {
         "gemini_refroidis": _GEMINI_COOLDOWN,
-        "github_refroidis": _GH_COOLDOWN, "github_stats": _GH_STATS,
-        "github_dispo": _github_models_dispo(),
         "pollinations_dispo": pollinations_dispo(), "pollinations_stats": _POLL_STATS,
         "ovh_dispo": ovh_dispo(), "ovh_stats": _OVH_STATS,
         "file_ia": ia_etat(),
