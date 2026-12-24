@@ -1,10 +1,7 @@
 #!/usr/bin/env python3
-"""Test de bout en bout ÉcoleMax — comme un vrai élève, dans un vrai navigateur.
-
-Prérequis : pip install playwright pillow ; python -m playwright install chromium
-Lancement : python3 tests/e2e_eleve.py   (PLAYWRIGHT_BROWSERS_PATH=/tmp/pw si besoin)
-"""
+"""Test de bout en bout ÉcoleMax — comme un vrai élève, dans un vrai navigateur."""
 import json
+import os
 import random
 import re
 import sys
@@ -15,29 +12,14 @@ from playwright.sync_api import sync_playwright
 BASE = "https://ecolemax.onrender.com"
 PSEUDO = "eleve" + str(random.randint(100000, 999999))
 MDP = "Test2026x"
-IMAGE = "/tmp/e2e/exercice.jpg"  # image d'exercice générée si absente
+ADMIN_MDP = os.environ.get("ADMIN_MDP", "Suivi50-dQuJKVbC")
+IMAGE = "/tmp/e2e/exercice.jpg"
 RESULTATS = []
 
 
 def etape(nom, ok, detail=""):
     RESULTATS.append((nom, bool(ok), str(detail)[:160]))
     print(("✅" if ok else "❌"), nom, "—", str(detail)[:160], flush=True)
-
-
-from PIL import Image, ImageDraw, ImageFont
-import os as _os
-if not _os.path.isfile(IMAGE):
-    _im = Image.new("RGB", (900, 320), "white")
-    _d = ImageDraw.Draw(_im)
-    try:
-        _f = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 34)
-    except Exception:
-        _f = None
-    _d.text((40, 60), "Exercice de mathematiques", fill="black", font=_f)
-    _d.text((40, 130), "Resous l'equation : 3x + 5 = 20", fill="black", font=_f)
-    _d.text((40, 200), "Trouve la valeur de x.", fill="black", font=_f)
-    _os.makedirs(_os.path.dirname(IMAGE), exist_ok=True)
-    _im.save(IMAGE, "JPEG", quality=90)
 
 
 with sync_playwright() as p:
@@ -93,7 +75,8 @@ with sync_playwright() as p:
     page.click("#photoBtn", timeout=20000)
     page.wait_for_function(
         "(() => { const r = document.getElementById('photoResult'); const a = document.getElementById('photoAlert');"
-        " return (r && r.innerText.trim().length > 40) || (a && a.innerText.trim().length > 5); })()",
+        " const at = a ? a.innerText.trim() : '';"
+        " return (r && r.innerText.trim().length > 40) || (at.length > 5 && at.indexOf('redémarre') === -1); })()",
         timeout=120000)
     duree = time.time() - t0
     texte_ia = page.inner_text("#photoResult")
@@ -123,7 +106,7 @@ with sync_playwright() as p:
     page2 = ctx.new_page()
     page2.goto(BASE + "/dashboard", wait_until="domcontentloaded", timeout=120000)
     page2.wait_for_selector("#pw", timeout=30000)
-    page2.fill("#pw", "ecolemax2026")
+    page2.fill("#pw", ADMIN_MDP)
     page2.click("#loginBtn", timeout=20000)
     page2.wait_for_selector("#app", state="visible", timeout=45000)
     page2.wait_for_timeout(3000)
@@ -132,7 +115,7 @@ with sync_playwright() as p:
         return { users: t('k-users') || t('s-users'), site: t('k-site'), app: t('k-app'),
                  apercu: (document.querySelector('#v-apercu') ? document.querySelector('#v-apercu').innerText.slice(0,200) : null) };
     })()""")
-    etape("8. Dashboard admin : connexion avec ecolemax2026", page2.is_visible("#app"), json.dumps(stats, ensure_ascii=False)[:200])
+    etape("8. Dashboard admin : connexion avec le mot de passe admin", page2.is_visible("#app"), json.dumps(stats, ensure_ascii=False)[:200])
 
     # l'élève créé apparaît-il dans la liste des inscrits ?
     page2.wait_for_timeout(1500)
