@@ -1,11 +1,14 @@
 package sn.ecolemax.app;
 
+import android.Manifest;
 import android.app.Activity;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.provider.MediaStore;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
@@ -21,9 +24,13 @@ import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
 import android.widget.Toast;
 
+import java.io.File;
+
 public class MainActivity extends Activity {
 
     private static final int REQ_FICHIER = 1001;
+    private static final int REQ_PHOTO = 1002;
+    private static final int REQ_PERM_CAMERA = 1003;
     private static final String ACCUEIL = "file:///android_asset/www/index.html";
     // Adresse du serveur ÉcoleMax. Remplie par build_apk.sh au moment de la
     // compilation (elle doit rester identique à window.__ECOLEMAX_API__ dans
@@ -33,6 +40,8 @@ public class MainActivity extends Activity {
     private WebView web;
     private FrameLayout racine;
     private ValueCallback<Uri[]> rappelFichiers;
+    private Uri uriCapture;
+    private boolean photoEnAttente;
 
     @Override
     protected void onCreate(Bundle etat) {
@@ -47,6 +56,9 @@ public class MainActivity extends Activity {
         racine.addView(web, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         setContentView(racine);
+
+        // Autorisation appareil photo (Android 6+) : demandee des le demarrage.
+        demanderCameraAuDemarrage();
 
         // Android 15+ (targetSdk 35+) impose le mode bord a bord : on gere les zones systeme.
         if (Build.VERSION.SDK_INT >= 30) {
@@ -105,18 +117,15 @@ public class MainActivity extends Activity {
                     rappelFichiers.onReceiveValue(null);
                 }
                 rappelFichiers = rappel;
+                boolean demandePhoto = false;
                 try {
-                    Intent choix = new Intent(Intent.ACTION_GET_CONTENT);
-                    choix.addCategory(Intent.CATEGORY_OPENABLE);
-                    choix.setType("image/*");
-                    startActivityForResult(Intent.createChooser(choix, "Choisir une photo"), REQ_FICHIER);
-                    return true;
-                } catch (Throwable e) {
-                    rappelFichiers = null;
-                    Toast.makeText(MainActivity.this, "Selection de photo indisponible",
-                            Toast.LENGTH_SHORT).show();
-                    return false;
+                    demandePhoto = params != null && params.isCaptureEnabled();
+                } catch (Throwable ignore) { }
+                if (demandePhoto) {
+                    // Le bouton "Prendre une photo" du site demande l'appareil photo.
+                    return lancerAppareilPhoto();
                 }
+                return ouvrirGalerie();
             }
         });
 
@@ -137,6 +146,92 @@ public class MainActivity extends Activity {
             web.restoreState(etat);
         } else {
             web.loadUrl(ACCUEIL);
+        }
+    }
+
+    /** L'appareil photo est-il deja autorise ? */
+    private boolean cameraAutorisee() {
+        if (Build.VERSION.SDK_INT < 23) return true;
+        try {
+            return checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED;
+        } catch (Throwable e) {
+            return false;
+        }
+    }
+
+    /** Demande l'autorisation d'utiliser l'appareil photo (fenetre Android). */
+    private void demanderCameraAuDemarrage() {
+        if (Build.VERSION.SDK_INT < 23 || cameraAutorisee()) return;
+        try {
+            requestPermissions(new String[]{Manifest.permission.CAMERA}, REQ_PERM_CAMERA);
+        } catch (Throwable ignore) { }
+    }
+
+    /** Ouvre l'appareil photo pour photographier l'exercice (photo pleine resolution). */
+    private boolean lancerAppareilPhoto() {
+        if (!cameraAutorisee()) {
+            photoEnAttente = true;
+            try {
+                requestPermissions(new String[]{Manifest.permission.CAMERA}, REQ_PERM_CAMERA);
+                return true;
+            } catch (Throwable e) {
+                photoEnAttente = false;
+                return ouvrirGalerie();
+            }
+        }
+        try {
+            File sortie = PhotoProvider.fichierPhoto(this);
+            if (sortie.exists()) sortie.delete();
+            uriCapture = PhotoProvider.uriPhoto(this);
+            Intent prise = new Intent(MediaStore.ACTION_IMAGE_CAPTURE);
+            prise.putExtra(MediaStore.EXTRA_OUTPUT, uriCapture);
+            prise.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                    | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            if (prise.resolveActivity(getPackageManager()) == null) {
+                Toast.makeText(this, "Aucun appareil photo sur ce telephone",
+                        Toast.LENGTH_SHORT).show();
+                return ouvrirGalerie();
+            }
+            startActivityForResult(prise, REQ_PHOTO);
+            return true;
+        } catch (Throwable e) {
+            return ouvrirGalerie();
+        }
+    }
+
+    /** Selecteur de fichiers / galerie : choisir une photo deja presente. */
+    private boolean ouvrirGalerie() {
+        try {
+            Intent choix = new Intent(Intent.ACTION_GET_CONTENT);
+            choix.addCategory(Intent.CATEGORY_OPENABLE);
+            choix.setType("image/*");
+            startActivityForResult(Intent.createChooser(choix, "Choisir une photo"), REQ_FICHIER);
+            return true;
+        } catch (Throwable e) {
+            rappelFichiers = null;
+            Toast.makeText(this, "Selection de photo indisponible",
+                    Toast.LENGTH_SHORT).show();
+            return false;
+        }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int req, String[] permissions, int[] resultats) {
+        super.onRequestPermissionsResult(req, permissions, resultats);
+        if (req != REQ_PERM_CAMERA) return;
+        boolean accordee = cameraAutorisee();
+        if (photoEnAttente) {
+            photoEnAttente = false;
+            if (accordee) {
+                lancerAppareilPhoto();
+            } else {
+                Toast.makeText(this, "Appareil photo refuse : choisis une photo dans la galerie",
+                        Toast.LENGTH_LONG).show();
+                if (rappelFichiers != null) ouvrirGalerie();
+            }
+        } else if (!accordee) {
+            Toast.makeText(this, "Sans appareil photo, tu peux choisir une photo dans la galerie",
+                    Toast.LENGTH_LONG).show();
         }
     }
 
@@ -176,6 +271,21 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onActivityResult(int req, int res, Intent data) {
+        if (req == REQ_PHOTO) {
+            Uri[] resultat = null;
+            if (res == RESULT_OK) {
+                File f = PhotoProvider.fichierPhoto(this);
+                if (f.exists() && f.length() > 0) {
+                    resultat = new Uri[]{ uriCapture != null ? uriCapture : PhotoProvider.uriPhoto(this) };
+                }
+            }
+            if (rappelFichiers != null) {
+                rappelFichiers.onReceiveValue(resultat);
+                rappelFichiers = null;
+            }
+            uriCapture = null;
+            return;
+        }
         if (req == REQ_FICHIER) {
             if (rappelFichiers != null) {
                 Uri[] resultat = null;

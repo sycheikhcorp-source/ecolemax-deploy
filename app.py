@@ -3862,22 +3862,30 @@ def keepalive():
                 try:
                     fcntl.flock(verrou, fcntl.LOCK_EX | fcntl.LOCK_NB)
                 except OSError:
-                    time.sleep(240)   # un autre worker s'occupe de la veille
+                    time.sleep(180)   # un autre worker s'occupe de la veille
                     continue
-                try:
-                    debut = time.time()
-                    code = urlreq.urlopen(cible, timeout=25).getcode()
+                code = 0
+                derniere_ex = None
+                for essai in range(3):
+                    try:
+                        debut = time.time()
+                        code = urlreq.urlopen(cible, timeout=25).getcode()
+                        _ecrire_etat_veille({"actif": True, "dernier": now(),
+                                             "http": code, "ms": int((time.time() - debut) * 1000),
+                                             "ok": code == 200, "cible": cible})
+                        print("[veille] OK " + str(code) + " -> " + cible, flush=True)
+                        break
+                    except Exception as ex:
+                        derniere_ex = ex
+                        code = 0
+                        time.sleep(20)
+                if code != 200:
                     _ecrire_etat_veille({"actif": True, "dernier": now(),
-                                         "http": code, "ms": int((time.time() - debut) * 1000),
-                                         "ok": code == 200, "cible": cible})
-                    print("[veille] OK " + str(code) + " -> " + cible, flush=True)
-                except Exception as ex:
-                    _ecrire_etat_veille({"actif": True, "dernier": now(),
-                                         "ok": False, "erreur": str(ex)[:200], "cible": cible})
-                    print("[veille] ERREUR: " + str(ex), flush=True)
+                                         "ok": False, "erreur": str(derniere_ex)[:200], "cible": cible})
+                    print("[veille] ERREUR: " + str(derniere_ex), flush=True)
         except Exception:
             pass
-        time.sleep(240)
+        time.sleep(180)
 
 
 if KEEPALIVE_ACTIF:
