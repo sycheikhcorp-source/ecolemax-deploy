@@ -39,12 +39,12 @@ Dans le sandbox, utilisation d'**uber-apk-signer** (jar gratuit) pour signer l'A
 
 | Service | URL | Statut |
 |---------|-----|--------|
-| **Site web** | https://ecolemax.onrender.com | ✅ 200 |
-| **Dashboard admin** | https://ecolemax.onrender.com/dashboard | ✅ 200 |
-| **App élève** | https://ecolemax.onrender.com/app.html | ✅ 200 |
-| **Catalogue** | https://ecolemax.onrender.com/catalogue | ✅ 200 |
-| **APK** | https://ecolemax.onrender.com/EcoleMax.apk | ✅ 200 (91 396 bytes) |
-| **API admin** | https://ecolemax.onrender.com/api/admin/stats | ✅ 200 |
+| **Site web** | https://ecolemax-sycheikhcorp.koyeb.app | ✅ 200 |
+| **Dashboard admin** | https://ecolemax-sycheikhcorp.koyeb.app/dashboard | ✅ 200 |
+| **App élève** | https://ecolemax-sycheikhcorp.koyeb.app/app.html | ✅ 200 |
+| **Catalogue** | https://ecolemax-sycheikhcorp.koyeb.app/catalogue | ✅ 200 |
+| **APK** | https://ecolemax-sycheikhcorp.koyeb.app/EcoleMax.apk | ✅ 200 (91 396 bytes) |
+| **API admin** | https://ecolemax-sycheikhcorp.koyeb.app/api/admin/stats | ✅ 200 |
 
 **Accès admin** : MDP = `ecolemax2026` (env ou default). Retiré du catalogue public.
 
@@ -118,4 +118,4 @@ Paiements en attente: 2
 
 **Seule action restante** : générer l'AAB via Android Studio pour Google Play (optionnel).
 
-**Lien APK direct** : https://ecolemax.onrender.com/EcoleMax.apk
+**Lien APK direct** : https://ecolemax-sycheikhcorp.koyeb.app/EcoleMax.apk

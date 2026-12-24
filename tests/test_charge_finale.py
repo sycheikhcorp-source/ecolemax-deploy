@@ -17,7 +17,7 @@ Sortie : tableau par étape (succès, erreurs, P50/P95/P99/max en ms), échantil
 messages d'erreur réellement renvoyés, puis un fichier JSON complet.
 
 Usage :
-    python3 tests/test_charge_finale.py --url https://ecolemax.onrender.com --n 50 \
+    python3 tests/test_charge_finale.py --url https://ecolemax-sycheikhcorp.koyeb.app --n 50 \
         --prefixe eleve --rapport rapport_charge.json --nettoyer
 """
 import argparse
@@ -129,7 +129,7 @@ class Etape:
 
 def principal():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--url", default="https://ecolemax.onrender.com")
+    ap.add_argument("--url", default="https://ecolemax-sycheikhcorp.koyeb.app")
     ap.add_argument("--n", type=int, default=50)
     ap.add_argument("--prefixe", default="eleve")
     ap.add_argument("--motdepasse", default="Test2026!")

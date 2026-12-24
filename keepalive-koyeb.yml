@@ -1,5 +1,5 @@
-# Réveille le serveur Render toutes les 5 minutes (l'offre gratuite s'endort
-# après 15 min sans visite). GitHub Actions tourne chez GitHub : aucun PC requis.
+# Réveille le serveur Koyeb toutes les 5 minutes (l'instance gratuite s'endort
+# après 1 h sans trafic). GitHub Actions tourne chez GitHub : aucun PC requis.
 name: Keep-alive EcoleMax
 
 on:
@@ -18,7 +18,7 @@ jobs:
     steps:
       - name: Ping /health (3 essais)
         run: |
-          URL="https://ecolemax.onrender.com/health"
+          URL="https://ecolemax-sycheikhcorp.koyeb.app/health"
           for i in 1 2 3; do
             code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 75 "$URL" || echo 000)
             echo "essai $i -> HTTP $code"

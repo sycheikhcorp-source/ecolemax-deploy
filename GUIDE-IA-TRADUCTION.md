@@ -68,7 +68,7 @@ Dès qu'elle est présente, DeepL devient le moteur n° 1 de traduction
 
 ```bash
 curl -H "X-Admin-Password: ecolemax2026" \
-     https://ecolemax.onrender.com/api/diag/moteurs
+     https://ecolemax-sycheikhcorp.koyeb.app/api/diag/moteurs
 ```
 
 La réponse indique, pour chaque moteur, s'il répond et en combien de millisecondes.
@@ -110,9 +110,9 @@ Environment → **Add Environment Variable** → `DEEPL_API_KEY`, `GEMINI_API_KE
 | Mécanisme | Fréquence | Rôle |
 |---|---|---|
 | Cron Render `ecolemax-keepalive` | 5 min | ping externe `/health` |
-| Thread interne `keepalive()` | 4 min | auto-ping de `https://ecolemax.onrender.com/health` |
+| Thread interne `keepalive()` | 4 min | auto-ping de `https://ecolemax-sycheikhcorp.koyeb.app/health` |
 | `GET /api/ping` | à la demande | réponse ultra-légère (« pong ») pour les moniteurs |
 
 **Recommandé en plus (gratuit) :** moniteur sur https://uptimerobot.com
-→ type HTTPS, URL `https://ecolemax.onrender.com/api/ping`, intervalle **5 minutes**.
+→ type HTTPS, URL `https://ecolemax-sycheikhcorp.koyeb.app/api/ping`, intervalle **5 minutes**.
 C'est le seul mécanisme qui réveille le service même si Render l'a endormi.

@@ -3699,9 +3699,9 @@ def keepalive():
     """Ping du service toutes les 4 minutes pour qu'il ne se mette jamais en veille."""
     import fcntl
     import urllib.request as urlreq
-    # URL publique du service : Render, Koyeb (KOYEB_PUBLIC_DOMAIN injecte par la
-    # plateforme), ou definie a la main avec APP_URL. Aucune valeur en dur : sur
-    # Koyeb l'ancienne valeur par defaut (onrender.com) pointait vers un autre site.
+    # URL publique du service : Koyeb (KOYEB_PUBLIC_DOMAIN injecte par la
+    # plateforme), ou definie a la main avec APP_URL. Aucune valeur en dur :
+    # le service ping sa propre URL publique, jamais celle d'un autre hebergeur.
     _dom_koyeb = (os.environ.get("KOYEB_PUBLIC_DOMAIN", "") or "").strip().strip("/")
     if _dom_koyeb and not _dom_koyeb.startswith("http"):
         _dom_koyeb = "https://" + _dom_koyeb
