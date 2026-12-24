@@ -6,15 +6,16 @@ HOST = "0.0.0.0"
 PORT = int(os.environ.get("PORT", 8000))
 DB_PATH = os.environ.get("DB_PATH", os.path.join(os.path.dirname(os.path.abspath(__file__)), "ecolemax.db"))
 # ── Mot de passe administrateur VERROUILLÉ ───────────────────────────────────
-# Décision du propriétaire (24/12/2026) : le mot de passe du tableau de bord
-# est défini ICI, dans le code, et NULLE PART ailleurs.
+# Décision du propriétaire (24/12/2026, 23:50 UTC) : pour la période de test,
+# le mot de passe du tableau de bord est « ecolemax2026 », défini ICI, dans le
+# code, et nulle part ailleurs.
 #   • les variables d'environnement ADMIN_PASSWORD / ECOLEMAX_ADMIN_PASSWORD
-#     sont IGNORÉES (une autre session les remettait à « ecolemax2026 ») ;
+#     sont IGNORÉES ;
 #   • le réglage en base reglages.ADMIN_MDP est IGNORÉ ;
-#   • il n'existe AUCUN mot de passe de secours (« ecolemax2026 » ou autre).
+#   • il n'existe AUCUN autre mot de passe de secours.
 # Pour le changer : modifier la constante ADMIN_MDP_VERROUILLE ci-dessous,
 # puis redéployer.
-ADMIN_MDP_VERROUILLE = "Suivi50-dQuJKVbC"
+ADMIN_MDP_VERROUILLE = "ecolemax2026"
 ADMIN_PASSWORD = ADMIN_MDP_VERROUILLE        # compatibilité (ancien nom)
 
 

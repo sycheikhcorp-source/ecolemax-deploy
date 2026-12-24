@@ -12,7 +12,7 @@ from playwright.sync_api import sync_playwright
 BASE = "https://ecolemax.onrender.com"
 PSEUDO = "eleve" + str(random.randint(100000, 999999))
 MDP = "Test2026x"
-ADMIN_MDP = os.environ.get("ADMIN_MDP", "Suivi50-dQuJKVbC")
+ADMIN_MDP = os.environ.get("ADMIN_MDP", "ecolemax2026")
 IMAGE = "/tmp/e2e/exercice.jpg"
 RESULTATS = []
 
