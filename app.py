@@ -1692,8 +1692,8 @@ def health():
     return jsonify({
         "status": "ok",
         "service": "ecolemax",
-        "version": "2.6.0-MARKER",
-        "build": "v5-2026-12-24-MARKER",
+        "version": "2.6.0",
+        "build": "v6-2026-12-24",
         "time": now(),
         "uptime_s": int(time.time() - DEMARRE_A),
         "uptime_h": round((time.time() - DEMARRE_A) / 3600.0, 2),

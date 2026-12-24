@@ -1,20 +1,28 @@
 services:
   - type: web
-    name: ecolemax-flask
+    name: ecolemax
     runtime: python
     plan: free
+    region: frankfurt
+    branch: main
     buildCommand: pip install -r requirements.txt
-    # 2 workers x 4 threads suffisent pour 60 eleves et tiennent dans 512 Mo
-    # (4 workers risquaient l'OOM sur l'offre gratuite).
+    # 2 workers x 4 threads : tient dans 512 Mo et sert 60 eleves simultanement
     startCommand: gunicorn app:app --workers 2 --threads 4 --worker-class gthread --bind 0.0.0.0:$PORT --timeout 120 --graceful-timeout 30 --keep-alive 75 --max-requests 800 --max-requests-jitter 100
     healthCheckPath: /health
     autoDeploy: true
-    healthCheckPeriod: 300
     envVars:
       - key: ADMIN_PASSWORD
         value: ecolemax2026
       - key: KEEPALIVE
         value: "1"
+      - key: PYTHON_VERSION
+        value: "3.12.8"
+      # Jeton GitHub : active la sauvegarde automatique des inscriptions
+      # (les donnees eleves survivent aux redemarrages de Render).
+      - key: GITHUB_TOKEN
+        sync: false
+      - key: GITHUB_BRANCHE_SAUV
+        value: sauvegardes
       - key: GEMINI_API_KEY
         sync: false
       - key: DEEPL_API_KEY
