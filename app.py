@@ -492,6 +492,49 @@ def _openai_call(prompt, max_tokens=700, temperature=0.4, system=None, timeout=2
     return False, "", "OpenAI"
 
 
+def _ia_compat_config():
+    """Fournisseur « compatible OpenAI » réglable depuis le dashboard.
+
+    Réglages (table reglages ou variables d'environnement) :
+      IA_URL_COMPATIBLE    ex. https://api.cerebras.ai/v1
+      IA_CLE_COMPATIBLE    la clé du fournisseur (facultative)
+      IA_MODELE_COMPATIBLE ex. llama-3.3-70b / gpt-4o-mini / un modèle « :free »
+    Permet de brancher N'IMPORTE QUEL fournisseur gratuit compatible OpenAI
+    sans redéployer : OpenRouter, Cerebras, Mistral, Together, Ollama…
+    """
+    url = (cle_api("IA_URL_COMPATIBLE") or "").strip()
+    cle = (cle_api("IA_CLE_COMPATIBLE") or "").strip()
+    mod = (cle_api("IA_MODELE_COMPATIBLE") or "").strip()
+    return url, cle, mod
+
+
+def _compat_call(prompt, max_tokens=700, temperature=0.4, timeout=25, system=None):
+    url, cle, mod = _ia_compat_config()
+    if not url or not mod:
+        return False, "", "Compat"
+    if not url.endswith("/chat/completions"):
+        url = url.rstrip("/") + "/chat/completions"
+    payload = {"model": mod,
+               "messages": [{"role": "system", "content": system or _sys_ia()},
+                            {"role": "user", "content": prompt}],
+               "max_tokens": max_tokens, "temperature": temperature}
+    try:
+        req = urllib.request.Request(url, data=json.dumps(payload).encode(), method="POST")
+        req.add_header("Content-Type", "application/json")
+        req.add_header("User-Agent", UA_NAVIGATEUR)
+        req.add_header("Accept", "application/json")
+        if cle:
+            req.add_header("Authorization", "Bearer " + cle)
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            d = json.loads(resp.read().decode("utf-8", "replace"))
+        txt = (((d.get("choices") or [{}])[0].get("message") or {}).get("content") or "").strip()
+        if txt:
+            return True, txt, "Compat/" + mod
+    except Exception:
+        pass
+    return False, "", "Compat"
+
+
 def fournisseurs_ia():
     """Liste ordonnée des fournisseurs disponibles (les clés d'abord)."""
     liste = []
@@ -501,6 +544,8 @@ def fournisseurs_ia():
         liste.append(("groq", _groq_call))
     if cle_api("OPENAI_API_KEY"):
         liste.append(("openai", _openai_call))
+    if _ia_compat_config()[0] and _ia_compat_config()[2]:
+        liste.append(("compat", _compat_call))
     liste.append(("ovh", None))
     liste.append(("pollinations", None))
     return liste
@@ -808,6 +853,8 @@ def _ai_smart_interne(prompt, max_tokens=700, temperature=0.4, timeout=None, sys
         candidats.append(lambda: _groq_call(prompt, max_tokens, temperature, system, timeout))
     if cle_api("OPENAI_API_KEY"):
         candidats.append(lambda: _openai_call(prompt, max_tokens, temperature, system, timeout))
+    if _ia_compat_config()[0] and _ia_compat_config()[2]:
+        candidats.append(lambda: _compat_call(prompt, max_tokens, temperature, timeout, system))
     # 2) OVH AI (gratuit, sans clé) et Pollinations : toujours disponibles
     if ovh_dispo():
         def _ovh_principal():
@@ -3178,6 +3225,10 @@ def api_admin_reglages_get():
         v = cle_api(nom) if nom != "TRAD_EMAIL" else (os.environ.get("TRAD_EMAIL") or reglage_get("TRAD_EMAIL", TRAD_EMAIL))
         out[nom] = {"defini": bool(v), "apercu": masque(v)}
     out["GEMINI_MODEL"] = GEMINI_MODEL
+    _u, _c, _m = _ia_compat_config()
+    out["IA_URL_COMPATIBLE"] = {"defini": bool(_u), "apercu": _u}
+    out["IA_MODELE_COMPATIBLE"] = {"defini": bool(_m), "apercu": _m}
+    out["IA_CLE_COMPATIBLE"] = {"defini": bool(_c), "apercu": masque(_c)}
     for nom in ("NUM_WAVE", "NUM_ORANGE", "NUM_FREE", "MARCHAND_NOM"):
         v = reglage_get(nom, "")
         out[nom] = {"defini": bool(v), "apercu": v}
@@ -3351,6 +3402,12 @@ def api_admin_ia_diag():
     ok, txt, src = _pollinations_get(_sonde_texte_fr(), 15)
     res["pollinations_get"] = {"ok": bool(ok), "ms": int((time.time() - t0) * 1000),
                                "source": src, "sortie": (txt or "")[:40]}
+    # 5) Fournisseur « compatible OpenAI » (si configuré dans les réglages)
+    if _ia_compat_config()[0] and _ia_compat_config()[2]:
+        t0 = time.time()
+        ok, txt, src_c = _compat_call(_sonde_texte_fr(), 20, 0, 15)
+        res["compat"] = {"ok": bool(ok), "ms": int((time.time() - t0) * 1000),
+                         "source": src_c, "sortie": (txt or "")[:40]}
     res["etat"] = {
         "gemini_refroidis": _GEMINI_COOLDOWN,
         "pollinations_dispo": pollinations_dispo(), "pollinations_stats": _POLL_STATS,
