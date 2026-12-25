@@ -240,6 +240,118 @@ def _fmt_num(x):
     return str(x)
 
 
+def _nb(txt):
+    """Convertit « -3,5 » en float ; « » ou « + » en 1.0, « - » en -1.0."""
+    txt = (txt or "").replace(" ", "").replace(",", ".")
+    if txt in ("", "+"):
+        return 1.0
+    if txt == "-":
+        return -1.0
+    return float(txt)
+
+
+def _resoudre_equation(t):
+    """Résout ax + b = c et ax² + bx + c = d (racines réelles exactes si possible).
+
+    Renvoie None si l'équation n'est pas reconnue — on ne devine jamais :
+    mieux vaut ne pas répondre que donner un résultat faux.
+    """
+    if "=" not in t:
+        return None
+    gauche, _, droite = t.partition("=")
+    droite = droite.strip().rstrip("?.! ")
+    gauche = gauche.strip()
+    # on enlève un éventuel préambule (« résous », « calcule »…)
+    for mot in ("résous", "resous", "résoudre", "resoudre", "calcule", "trouve", "equation", "équation", ":", "?"):
+        gauche = gauche.replace(mot, " ")
+        droite = droite.replace(mot, " ")
+    gauche = " ".join(gauche.split()).strip(" .?!")
+    droite = " ".join(droite.split()).strip(" .?!")
+    if not gauche or not droite:
+        return None
+    if not _re.fullmatch(r"[-+0-9., ]+", droite):
+        return None
+    try:
+        d_val = _nb(droite)
+    except Exception:
+        return None
+    var = "x"
+    # ── second degré : présence de x² / x^2 / x2 ──
+    if _re.search(r"x\s*(²|\^\s*2|2\b)", gauche):
+        m_a = _re.search(r"([+-]?\s*\d*(?:[.,]\d+)?)\s*\*?\s*x\s*(?:²|\^\s*2|2\b)", gauche)
+        reste = gauche
+        a_val = 1.0
+        if m_a:
+            try:
+                a_val = _nb(m_a.group(1))
+            except Exception:
+                return None
+            reste = gauche[:m_a.start()] + " " + gauche[m_a.end():]
+        m_b = _re.search(r"([+-]?\s*\d*(?:[.,]\d+)?)\s*\*?\s*x\b", reste)
+        b_val = 0.0
+        if m_b:
+            try:
+                b_val = _nb(m_b.group(1))
+            except Exception:
+                return None
+            reste = reste[:m_b.start()] + " " + reste[m_b.end():]
+        c_val = 0.0
+        for jeton in _re.findall(r"[+-]?\s*\d+(?:[.,]\d+)?", reste):
+            try:
+                c_val += _nb(jeton)
+            except Exception:
+                pass
+        c_val -= d_val
+        if a_val == 0:
+            return None
+        delta = b_val * b_val - 4 * a_val * c_val
+        eq_txt = ("%s%s² %s %s%s %s = 0"
+                  % ("" if a_val == 1 else ("-" if a_val == -1 else _fmt_num(a_val)), var,
+                     "+" if b_val >= 0 else "-", "" if abs(b_val) == 1 else _fmt_num(abs(b_val)), var,
+                     ("+ " + _fmt_num(c_val)) if c_val >= 0 else ("- " + _fmt_num(-c_val))))
+        if delta < 0:
+            return ("Équation : %s\n\nΔ = b² - 4ac = %s < 0\n\n**Pas de solution réelle.**"
+                    % (eq_txt, _fmt_num(delta)))
+        if delta == 0:
+            r = -b_val / (2 * a_val)
+            return ("Équation : %s\n\nΔ = b² - 4ac = 0 → une racine double : **%s = %s**"
+                    % (eq_txt, var, _fmt_num(r)))
+        s = _math.sqrt(delta)
+        r1 = (-b_val - s) / (2 * a_val)
+        r2 = (-b_val + s) / (2 * a_val)
+        if abs(r1 - round(r1)) < 1e-9:
+            r1 = round(r1)
+        if abs(r2 - round(r2)) < 1e-9:
+            r2 = round(r2)
+        return ("Équation : %s\n\nΔ = b² - 4ac = %s\n\n**%s = %s** ou **%s = %s**"
+                % (eq_txt, _fmt_num(delta), var, _fmt_num(r1), var, _fmt_num(r2)))
+    # ── premier degré : ax + b = c (la partie gauche doit être ENTIÈREMENT de cette forme)
+    m = _re.fullmatch(r"([+-]?\s*\d*(?:[.,]\d+)?)\s*\*?\s*([a-zA-Z])\s*(?:([+-]\s*\d+(?:[.,]\d+)?))?", gauche)
+    if not m:
+        return None
+    try:
+        coef = _nb(m.group(1))
+    except Exception:
+        return None
+    var = m.group(2)
+    try:
+        b_val = _nb(m.group(3)) if m.group(3) else 0.0
+    except Exception:
+        return None
+    if coef == 0:
+        return None
+    x_val = (d_val - b_val) / coef
+    if abs(x_val - round(x_val)) < 1e-9:
+        x_val = round(x_val)
+    etapes = "%s%s %s = %s" % ("" if coef == 1 else ("-" if coef == -1 else _fmt_num(coef)), var,
+                               ("+ " + _fmt_num(b_val)) if b_val >= 0 else ("- " + _fmt_num(-b_val)),
+                               _fmt_num(d_val))
+    return ("Équation : %s\n\nOn isole %s : %s%s = %s %s\n\n**%s = %s**"
+            % (etapes, var, "" if coef == 1 else _fmt_num(coef), var, _fmt_num(d_val),
+               ("- " + _fmt_num(b_val)) if b_val >= 0 else ("+ " + _fmt_num(-b_val)),
+               var, _fmt_num(x_val)))
+
+
 def _essai_calcul(q):
     t = q.lower()
     t = t.replace("×", "*").replace("x", "*") if _re.search(r"\d\s*[x×]\s*\d", t) else t
@@ -254,25 +366,10 @@ def _essai_calcul(q):
         b = float(m.group(2).replace(",", "."))
         return "%s %% de %s = **%s**" % (_fmt_num(a), _fmt_num(b), _fmt_num(a * b / 100.0))
 
-    # équation ax + b = c
-    m = _re.search(r"(-?\d*)\s*([a-zA-Z])\s*([+-]\s*\d+(?:[.,]\d+)?)?\s*=\s*(-?\d+(?:[.,]\d+)?)", t)
-    if m and "=" in t:
-        coef = m.group(1)
-        var = m.group(2)
-        coef = -1.0 if coef == "-" else (1.0 if coef in ("", "+") else float(coef.replace(",", ".")))
-        b = 0.0
-        if m.group(3):
-            b = float(m.group(3).replace(" ", "").replace(",", "."))
-        c = float(m.group(4).replace(",", "."))
-        if coef != 0:
-            x = (c - b) / coef
-            etapes = "%s%s %s = %s" % ("" if coef == 1 else _fmt_num(coef), var,
-                                        ("+ " + _fmt_num(b)) if b >= 0 else ("- " + _fmt_num(-b)),
-                                        _fmt_num(c))
-            return ("Équation : %s\n\nOn isole %s : %s%s = %s %s\n\n**%s = %s**"
-                    % (etapes, var, "" if coef == 1 else _fmt_num(coef), var, _fmt_num(c),
-                       ("- " + _fmt_num(b)) if b >= 0 else ("+ " + _fmt_num(-b)),
-                       var, _fmt_num(x)))
+    # ── Équations (linéaires ET du second degré) ──────────────────────────
+    eq = _resoudre_equation(t)
+    if eq:
+        return eq
 
     # expression pure
     expr = _re.sub(r"[^0-9+\-*/().^ %]", "", t)

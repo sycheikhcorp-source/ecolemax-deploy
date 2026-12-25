@@ -3297,8 +3297,17 @@ def _sonde_gemini_modele(modele, timeout=15):
         txt = d["candidates"][0]["content"]["parts"][0]["text"].strip()
         return {"ok": True, "ms": int((time.time() - t0) * 1000), "sortie": txt[:40]}
     except urllib.error.HTTPError as e:
+        brut = e.read().decode("utf-8", "replace")
+        d_quota = {}
+        try:
+            err = (json.loads(brut).get("error") or {})
+            d_quota = {"statut": err.get("status"), "details": [
+                x.get("violations") or x.get("retryDelay") or x.get("@type", "")[-28:]
+                for x in (err.get("details") or [])]}
+        except Exception:
+            pass
         return {"ok": False, "code": e.code, "ms": int((time.time() - t0) * 1000),
-                "erreur": e.read().decode()[:400]}
+                "quota": d_quota, "erreur": brut[:600]}
     except Exception as e:
         return {"ok": False, "ms": int((time.time() - t0) * 1000),
                 "erreur": type(e).__name__ + ": " + str(e)[:100]}
@@ -3317,15 +3326,19 @@ def api_admin_ia_diag():
     res["cles"] = {n: bool(cle_api(n)) for n in (
         "GEMINI_API_KEY", "GROQ_API_KEY", "OPENAI_API_KEY",
         "GITHUB_TOKEN", "DEEPL_API_KEY")}
-    # 1) Gemini, modèle par modèle
+    # 1) Gemini, modèle par modèle (modèles validés + les plus récents)
+    modeles = []
+    for m in list(_GEMINI_MODELES_OK)[:3] + [GEMINI_MODEL]:
+        if m and m not in modeles:
+            modeles.append(m)
     try:
-        modeles = list(_gemini_decouvrir()[:5])
+        for m in _gemini_decouvrir()[:4]:
+            if m not in modeles:
+                modeles.append(m)
     except Exception:
-        modeles = []
-    if GEMINI_MODEL and GEMINI_MODEL not in modeles:
-        modeles.insert(0, GEMINI_MODEL)
+        pass
     res["gemini"] = {}
-    for m in modeles[:5]:
+    for m in modeles[:6]:
         res["gemini"][m] = _sonde_gemini_modele(m)
     # 3) OVH AI (sans clé)
     for nom, mod in (("ovh_principal", OVH_AI_MODEL), ("ovh_secours", OVH_AI_FALLBACK)):
